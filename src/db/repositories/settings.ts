@@ -3,12 +3,18 @@ import type { Settings } from '@/domain/types';
 import { buildDefaultSettings } from '../seed';
 import { now } from '@/lib/id';
 
+/**
+ * Read settings, falling back to defaults for a database that has not been
+ * seeded yet.
+ *
+ * Deliberately does NOT write the defaults back. This is called from inside
+ * useLiveQuery, and Dexie runs those callbacks in a read-only transaction — a
+ * write here throws ReadOnlyError and takes the whole screen down. Persisting
+ * the defaults is ensureSeeded's job.
+ */
 export async function get(database: ExpenseDb = defaultDb): Promise<Settings> {
   const existing = await database.settings.get('singleton');
-  if (existing) return existing;
-  const created = buildDefaultSettings();
-  await database.settings.put(created);
-  return created;
+  return existing ?? buildDefaultSettings();
 }
 
 export async function update(

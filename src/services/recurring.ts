@@ -89,11 +89,21 @@ export interface RecurringSummary {
 
 export function summarize(series: readonly RecurringSeries[], today = todayIso()): RecurringSummary {
   const visible = series.filter((s) => s.userState !== 'rejected' && s.confidence >= 0.35);
-  const subscriptions = visible.filter((s) => s.isSubscription && s.status !== 'ended');
-  const income = visible.filter((s) => s.typicalAmountMinor > 0);
-  const bills = visible.filter(
-    (s) => !s.isSubscription && s.typicalAmountMinor < 0 && s.status !== 'ended',
-  );
+
+  // Ended series stay listed rather than disappearing. Someone importing a
+  // statement a few months old would otherwise see an empty page and conclude
+  // detection had failed, when in fact every series simply looks stale. The
+  // cards label them, and active ones sort first.
+  const byRecency = (a: RecurringSeries, b: RecurringSeries) => {
+    const rank = (s: RecurringSeries) => (s.status === 'active' ? 0 : s.status === 'lapsed' ? 1 : 2);
+    return rank(a) - rank(b) || b.lastSeen.localeCompare(a.lastSeen);
+  };
+
+  const subscriptions = visible.filter((s) => s.isSubscription).sort(byRecency);
+  const income = visible.filter((s) => s.typicalAmountMinor > 0).sort(byRecency);
+  const bills = visible
+    .filter((s) => !s.isSubscription && s.typicalAmountMinor < 0)
+    .sort(byRecency);
 
   const horizon = new Date(Date.UTC(
     Number(today.slice(0, 4)),
@@ -108,7 +118,8 @@ export function summarize(series: readonly RecurringSeries[], today = todayIso()
     bills,
     income,
     rejected: series.filter((s) => s.userState === 'rejected'),
-    subscriptionMonthlyMinor: monthlyEquivalent(subscriptions),
+    // Only charges still running count toward what you are paying each month.
+    subscriptionMonthlyMinor: monthlyEquivalent(subscriptions.filter((s) => s.status !== 'ended')),
     upcoming: visible
       .filter((s) => s.nextExpectedDate && s.nextExpectedDate >= today && s.nextExpectedDate <= horizon)
       .sort((a, b) => (a.nextExpectedDate ?? '').localeCompare(b.nextExpectedDate ?? '')),

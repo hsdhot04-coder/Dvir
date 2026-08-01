@@ -12,6 +12,7 @@ import * as categoriesRepo from '@/db/repositories/categories';
 import * as rulesRepo from '@/db/repositories/rules';
 import { downloadBackup, restoreBackup } from '@/backup/backup';
 import { reapplyRules } from '@/services/categorize';
+import { loadSampleData } from '@/services/sampleData';
 import { db } from '@/db/db';
 import { applyTheme, currentTheme, type Theme } from '@/lib/theme';
 import { useUiStore } from '@/stores/uiStore';
@@ -250,6 +251,26 @@ export default function SettingsPage() {
       </section>
 
       <CategoryManager />
+
+      <section>
+        <SectionTitle>Try it out</SectionTitle>
+        <Card className="flex flex-col gap-2">
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              const n = await loadSampleData();
+              toast(`Loaded ${n} sample transactions`, 'success');
+            }}
+          >
+            Load sample data
+          </Button>
+          <p className="text-xs text-[var(--color-ink-3)]">
+            Adds fourteen months of realistic made-up activity in a separate “Sample Checking”
+            account, so you can see how the dashboard, budgets and recurring detection behave.
+            Delete that account to remove it.
+          </p>
+        </Card>
+      </section>
 
       <section>
         <SectionTitle>Danger zone</SectionTitle>

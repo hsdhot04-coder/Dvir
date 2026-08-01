@@ -23,9 +23,11 @@ export const MoneyInput = forwardRef<HTMLInputElement, Props>(function MoneyInpu
   return (
     <div className="flex items-center justify-center gap-1 py-2">
       <span className="text-3xl font-light text-[var(--color-ink-3)]">{currencySymbol}</span>
+      {/* Autofocus is deliberate: this sheet exists to capture one amount, and
+          landing on the keypad is the difference between a 5-second entry and a
+          15-second one. */}
       <input
         ref={ref}
-        // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={autoFocus}
         inputMode="decimal"
         enterKeyHint="done"

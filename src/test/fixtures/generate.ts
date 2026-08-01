@@ -82,7 +82,14 @@ export interface GeneratedData {
  * duplicate pair on one day, a refund, and card payments that must not be
  * counted as spending.
  */
-export function generateStream(seed = 20260401): GeneratedData {
+export interface GenerateOptions {
+  /** First month of the stream. Fixed by default so unit tests stay stable. */
+  startYear?: number;
+  startMonth?: number;
+  months?: number;
+}
+
+export function generateStream(seed = 20260401, options: GenerateOptions = {}): GeneratedData {
   const rand = mulberry32(seed);
   const txns: GeneratedTxn[] = [];
   let fit = 1;
@@ -91,9 +98,9 @@ export function generateStream(seed = 20260401): GeneratedData {
     txns.push({ ...t, fitId: `FIT${String(fit++).padStart(8, '0')}` });
   };
 
-  const startYear = 2025;
-  const startMonth = 2;
-  const MONTHS = 14;
+  const startYear = options.startYear ?? 2025;
+  const startMonth = options.startMonth ?? 2;
+  const MONTHS = options.months ?? 14;
 
   const between = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo));
 

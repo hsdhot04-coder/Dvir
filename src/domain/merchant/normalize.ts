@@ -109,7 +109,7 @@ export function normalizeMerchant(raw: string | null | undefined): string {
   //    "SQ *BLUE BOTTLE" can be recognised before it is discarded.
   let s = raw
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '') // combining diacritics
     .toUpperCase()
     .replace(/[^A-Z0-9*]+/g, ' ')
     .replace(/\s+/g, ' ')

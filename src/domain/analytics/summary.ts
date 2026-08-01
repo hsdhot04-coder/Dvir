@@ -43,6 +43,41 @@ export interface MonthSummary {
   transactionCount: number;
 }
 
+/**
+ * Net spend per expense category for a month.
+ *
+ * Shared by summarizeMonth and categoryBreakdown so the headline figure and the
+ * bars beneath it are the same number by construction. They used to be computed
+ * two different ways — the headline summing outflows by sign, the breakdown
+ * netting refunds per category — which let the dashboard show a total with an
+ * empty breakdown under it.
+ *
+ * An inflow in an EXPENSE category is a refund and reduces that category,
+ * floored at zero. An inflow in an INCOME category is income. Transfers count as
+ * neither.
+ */
+function tallyExpenseCategories(
+  txns: readonly Transaction[],
+  month: MonthKey,
+  cats: Map<Uuid, Category>,
+): Map<Uuid, { spent: number; count: number }> {
+  const rollUp = (id: Uuid): Uuid => cats.get(id)?.parentId ?? id;
+  const acc = new Map<Uuid, { spent: number; count: number }>();
+
+  for (const t of countable(txns, cats)) {
+    if (monthKeyOf(t.postedDate) !== month) continue;
+    if (kindOf(cats, t.categoryId) !== 'expense') continue;
+    const key = rollUp(t.categoryId);
+    const entry = acc.get(key) ?? { spent: 0, count: 0 };
+    entry.spent += -t.amountMinor;
+    entry.count += 1;
+    acc.set(key, entry);
+  }
+
+  for (const [, v] of acc) v.spent = Math.max(0, v.spent);
+  return acc;
+}
+
 export function summarizeMonth(
   txns: readonly Transaction[],
   month: MonthKey,
@@ -51,11 +86,14 @@ export function summarizeMonth(
   const cats = categoryMap(opts.categories);
   const rows = countable(txns, cats).filter((t) => monthKeyOf(t.postedDate) === month);
 
-  let spent = 0;
+  const spent = [...tallyExpenseCategories(txns, month, cats).values()].reduce(
+    (s, v) => s + v.spent,
+    0,
+  );
+
   let income = 0;
   for (const t of rows) {
-    if (t.amountMinor < 0) spent += -t.amountMinor;
-    else income += t.amountMinor;
+    if (kindOf(cats, t.categoryId) === 'income') income += t.amountMinor;
   }
 
   return {
@@ -94,25 +132,8 @@ export function categoryBreakdown(
   compareMonth?: MonthKey,
 ): CategoryBreakdownRow[] {
   const cats = categoryMap(opts.categories);
-  const rollUp = (id: Uuid): Uuid => cats.get(id)?.parentId ?? id;
-
-  const tally = (target: MonthKey) => {
-    const acc = new Map<Uuid, { spent: number; count: number }>();
-    for (const t of countable(txns, cats)) {
-      if (monthKeyOf(t.postedDate) !== target) continue;
-      if (kindOf(cats, t.categoryId) !== 'expense') continue;
-      const key = rollUp(t.categoryId);
-      const entry = acc.get(key) ?? { spent: 0, count: 0 };
-      entry.spent += -t.amountMinor; // inflows subtract, which is the refund case
-      entry.count += 1;
-      acc.set(key, entry);
-    }
-    for (const [, v] of acc) v.spent = Math.max(0, v.spent);
-    return acc;
-  };
-
-  const current = tally(month);
-  const previous = compareMonth ? tally(compareMonth) : undefined;
+  const current = tallyExpenseCategories(txns, month, cats);
+  const previous = compareMonth ? tallyExpenseCategories(txns, compareMonth, cats) : undefined;
   const total = [...current.values()].reduce((s, v) => s + v.spent, 0);
 
   const rows: CategoryBreakdownRow[] = [...current.entries()].map(([categoryId, v]) => {

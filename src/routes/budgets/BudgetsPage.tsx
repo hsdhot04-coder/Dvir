@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
@@ -26,11 +26,14 @@ export default function BudgetsPage() {
   const settings = useSettings();
   const currency = settings?.currency ?? 'USD';
 
-  const data = useLiveQuery(async () => {
-    const loaded = await loadMonthProgress(month);
-    await refreshAlerts(month);
-    return loaded;
-  }, [month], undefined);
+  const data = useLiveQuery(() => loadMonthProgress(month), [month], undefined);
+
+  // Alert evaluation writes, so it cannot live inside the live query — Dexie
+  // runs those callbacks in a read-only transaction. Raising alerts is
+  // idempotent (ids are deterministic), so running it as an effect is safe.
+  useEffect(() => {
+    void refreshAlerts(month);
+  }, [month, data?.totalSpentMinor]);
 
   const isCurrentMonth = month === monthKeyToday();
 

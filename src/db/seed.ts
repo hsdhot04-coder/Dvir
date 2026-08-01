@@ -1,5 +1,7 @@
-import type { Account, Category, Settings } from '@/domain/types';
-import { TRANSFER_ID, UNCATEGORIZED_ID, DEFAULT_RECURRING_SETTINGS } from '@/domain/types';
+import type { Account, CategorizationRule, Category, Settings } from '@/domain/types';
+import { RULE_PRIORITY, TRANSFER_ID, UNCATEGORIZED_ID, DEFAULT_RECURRING_SETTINGS } from '@/domain/types';
+import { SEED_RULES } from '@/domain/categorize/seedRules';
+import { normalizeMerchant } from '@/domain/merchant/normalize';
 import { SCHEMA_VERSION, type ExpenseDb, db as defaultDb } from './db';
 import { newId, now } from '@/lib/id';
 
@@ -152,10 +154,35 @@ export function buildDefaultAccount(timestamp = now()): Account {
  * Idempotent bootstrap. Safe to call on every app start: it only fills in what
  * is missing, so a restored backup is never overwritten.
  */
+export function buildSeedRules(timestamp = now()): CategorizationRule[] {
+  return SEED_RULES.map((spec) => ({
+    id: newId(),
+    priority: RULE_PRIORITY.seed,
+    matchType: spec.matchType,
+    value:
+      spec.matchType === 'merchant-exact'
+        ? normalizeMerchant(spec.match)
+        : spec.match.toUpperCase().trim(),
+    direction: spec.direction,
+    categoryId: spec.categoryId,
+    enabled: true,
+    source: 'seed' as const,
+    matchCount: 0,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }));
+}
+
 export async function ensureSeeded(database: ExpenseDb = defaultDb): Promise<void> {
   const timestamp = now();
 
-  await database.transaction('rw', database.categories, database.settings, database.accounts, async () => {
+  await database.transaction(
+    'rw',
+    database.categories,
+    database.settings,
+    database.accounts,
+    database.rules,
+    async () => {
     const categoryCount = await database.categories.count();
     if (categoryCount === 0) {
       await database.categories.bulkPut(buildSeedCategories(timestamp));
@@ -175,6 +202,21 @@ export async function ensureSeeded(database: ExpenseDb = defaultDb): Promise<voi
       await database.settings.put(buildDefaultSettings(timestamp));
     }
 
+    /*
+     * Starter rules ship enabled from the first boot rather than sitting behind
+     * a button in Settings.
+     *
+     * Without them everything lands in Uncategorized — including income — and
+     * because an inflow in an expense category reads as a refund, a month's
+     * paycheque would silently cancel out that month's spending in the category
+     * breakdown. Categorisation is not a nice-to-have here; the numbers depend
+     * on income being recognised as income.
+     */
+    const ruleCount = await database.rules.count();
+    if (ruleCount === 0) {
+      await database.rules.bulkPut(buildSeedRules(timestamp));
+    }
+
     const accountCount = await database.accounts.count();
     if (accountCount === 0) {
       const account = buildDefaultAccount(timestamp);
@@ -184,5 +226,6 @@ export async function ensureSeeded(database: ExpenseDb = defaultDb): Promise<voi
         await database.settings.put({ ...current, defaultAccountId: account.id });
       }
     }
-  });
+    },
+  );
 }

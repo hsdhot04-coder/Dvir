@@ -17,10 +17,13 @@
       HTML, so keeping the XSS surface at zero is load-bearing: IndexedDB is plaintext
       to any script that runs on this origin.
       'unsafe-inline' for style-src is required by Tailwind's runtime style injection.
+      frame-ancestors is deliberately absent: browsers ignore it in a <meta> tag
+      and log a console error. It has to come from a real response header, so it
+      belongs in the host's config rather than here.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
     />
     <title>Expense Tracker</title>
   </head>

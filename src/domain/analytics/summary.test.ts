@@ -61,6 +61,41 @@ describe('summarizeMonth', () => {
     expect(summarizeMonth(rows, '2026-03', opts).spentMinor).toBe(4000);
   });
 
+  it('does not let income in an expense category cancel out spending', () => {
+    // The regression: with no rules installed, a paycheque lands in
+    // Uncategorized (an expense category) and reads as a giant refund. The
+    // headline used to sum outflows by sign while the breakdown netted per
+    // category, so the dashboard showed "$3,015 spent" above an empty
+    // breakdown. Only income-KIND rows count as income.
+    const rows = [
+      makeTransaction({ postedDate: '2026-03-02', amountMinor: -301521, categoryId: CAT.uncategorized }),
+      makeTransaction({ postedDate: '2026-03-15', amountMinor: 509403, categoryId: CAT.uncategorized }),
+    ];
+    const summary = summarizeMonth(rows, '2026-03', opts);
+    const breakdown = categoryBreakdown(rows, '2026-03', opts);
+    expect(summary.spentMinor).toBe(breakdown.reduce((s, r) => s + r.spentMinor, 0));
+  });
+
+  it('keeps the headline and the breakdown equal, refunds included', () => {
+    // Whatever the big number says was spent must be accounted for by the bars
+    // beneath it — otherwise one of the two is lying.
+    const rows = [
+      makeTransaction({ postedDate: '2026-03-02', amountMinor: -50000, categoryId: CAT.groceries }),
+      makeTransaction({ postedDate: '2026-03-04', amountMinor: -20000, categoryId: CAT.dining }),
+      makeTransaction({ postedDate: '2026-03-09', amountMinor: 8000, categoryId: CAT.groceries }),
+      makeTransaction({ postedDate: '2026-03-15', amountMinor: 500000, categoryId: CAT.income }),
+      makeTransaction({ postedDate: '2026-03-20', amountMinor: -80000, categoryId: CAT.transfer }),
+    ];
+    const summary = summarizeMonth(rows, '2026-03', opts);
+    const breakdownTotal = categoryBreakdown(rows, '2026-03', opts).reduce(
+      (s, r) => s + r.spentMinor,
+      0,
+    );
+    expect(summary.spentMinor).toBe(62000); // 700 spent less the 80 refund
+    expect(breakdownTotal).toBe(summary.spentMinor);
+    expect(summary.incomeMinor).toBe(500000);
+  });
+
   it('returns zeroes for an empty month', () => {
     const s = summarizeMonth([], '2026-03', opts);
     expect(s).toEqual({

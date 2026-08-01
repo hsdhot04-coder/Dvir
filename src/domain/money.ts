@@ -88,7 +88,7 @@ export function parseMoney(input: string | number | null | undefined, fractionDi
   s = s
     .replace(/[$€£¥₹]/g, '')
     .replace(/\b[A-Z]{3}\b/g, '')
-    .replace(/[\s   ]/g, '');
+    .replace(/[\s\u00a0\u202f\u2009]/g, ''); // incl. NBSP and narrow NBSP
 
   if (s === '') return { ok: false, reason: 'empty' };
 
