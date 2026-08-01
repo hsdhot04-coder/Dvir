@@ -1,0 +1,161 @@
+@import 'tailwindcss';
+
+/*
+ * Tailwind v4 is CSS-first: theme tokens live here, not in a JS config file.
+ */
+@theme {
+  --color-surface: #ffffff;
+  --color-surface-2: #f8fafc;
+  --color-surface-3: #f1f5f9;
+  --color-line: #e2e8f0;
+  --color-ink: #0f172a;
+  --color-ink-2: #475569;
+  --color-ink-3: #94a3b8;
+
+  --color-brand: #0ea5e9;
+  --color-brand-ink: #0369a1;
+
+  --color-spend: #e11d48;
+  --color-income: #059669;
+  --color-warn: #d97706;
+
+  /*
+   * Chart roles.
+   *
+   * Validated as a categorical set against this app's own surfaces (#ffffff
+   * light, #0f172a dark): lightness band, chroma floor, CVD separation and
+   * normal-vision separation all pass in both modes.
+   *
+   * Only two series slots exist on purpose. Category identity in charts is
+   * carried by direct labels, not by hue — there are far more categories than
+   * any palette can keep distinguishable, and a cycled ninth hue is worse than
+   * no hue at all.
+   */
+  --chart-series-1: #2a78d6;
+  --chart-series-2: #eb6834;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
+  --chart-muted: #898781;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+@layer theme {
+  :root {
+    color-scheme: light;
+  }
+
+  /*
+   * Dark mode follows the OS by default, and an explicit data-theme on <html>
+   * always wins so the in-app toggle is authoritative in both directions.
+   */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+      --color-surface: #0f172a;
+      --color-surface-2: #1e293b;
+      --color-surface-3: #334155;
+      --color-line: #334155;
+      --color-ink: #f1f5f9;
+      --color-ink-2: #cbd5e1;
+      --color-ink-3: #94a3b8;
+      --color-brand: #38bdf8;
+      --color-brand-ink: #7dd3fc;
+      --color-spend: #fb7185;
+      --color-income: #34d399;
+      --color-warn: #fbbf24;
+      --chart-series-1: #3987e5;
+      --chart-series-2: #d95926;
+      --chart-grid: #2c2c2a;
+      --chart-axis: #383835;
+      --chart-muted: #898781;
+    }
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-surface: #0f172a;
+    --color-surface-2: #1e293b;
+    --color-surface-3: #334155;
+    --color-line: #334155;
+    --color-ink: #f1f5f9;
+    --color-ink-2: #cbd5e1;
+    --color-ink-3: #94a3b8;
+    --color-brand: #38bdf8;
+    --color-brand-ink: #7dd3fc;
+    --color-spend: #fb7185;
+    --color-income: #34d399;
+    --color-warn: #fbbf24;
+    --chart-series-1: #3987e5;
+    --chart-series-2: #d95926;
+    --chart-grid: #2c2c2a;
+    --chart-axis: #383835;
+    --chart-muted: #898781;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Standalone PWAs get no browser chrome, so the app owns the safe areas. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Amounts line up in columns only if the digits are tabular. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Hide the number-input spinners; the amount field is keypad-driven. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+  }
+}
+
+@layer utilities {
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
