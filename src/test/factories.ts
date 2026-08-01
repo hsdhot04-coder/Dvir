@@ -61,11 +61,16 @@ export function standardCategories(): Category[] {
   ];
 }
 
-export const CAT: Record<string, Uuid> = {
+/**
+ * Not typed as Record<string, Uuid>: under noUncheckedIndexedAccess an index
+ * signature makes every lookup `string | undefined`, which then fails to satisfy
+ * the required `categoryId` on Transaction throughout the tests.
+ */
+export const CAT = {
   uncategorized: UNCATEGORIZED_ID,
   transfer: TRANSFER_ID,
   groceries: 'cat-groceries',
   dining: 'cat-dining',
   coffee: 'cat-coffee',
   income: 'cat-income',
-};
+} as const satisfies Record<string, Uuid>;
