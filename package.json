@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "test:tz": "TZ=UTC vitest run src/domain/dates && TZ=America/New_York vitest run src/domain/dates && TZ=Pacific/Kiritimati vitest run src/domain/dates",
     "typecheck": "tsc -b --noEmit",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "build:single": "node scripts/build-single-file.mjs",
+    "check:single": "node scripts/check-single-file.mjs"
   },
   "dependencies": {
     "date-fns": "^4.1.0",

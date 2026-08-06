@@ -50,7 +50,7 @@ if (gen.status !== 0) {
 }
 
 console.log('› serving');
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1'], {
+const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
   stdio: 'ignore',
 });
 
@@ -76,4 +76,49 @@ const smoke = spawnSync('node', ['e2e/smoke.mjs'], {
 });
 
 server.kill();
-process.exit(smoke.status ?? 1);
+if (smoke.status !== 0) process.exit(smoke.status ?? 1);
+
+/*
+ * Second pass: the same app built the way it is actually deployed.
+ *
+ * Serving from a subpath is the one configuration nothing else covers, and the
+ * failure mode is a blank screen on a phone rather than a red test.
+ */
+const SUBPATH_PORT = 4174;
+const SUBPATH_PREFIX = '/Web';
+
+console.log(`\n› rebuilding for ${SUBPATH_PREFIX}/`);
+run('npm', ['run', 'build'], { env: { ...process.env, APP_BASE: `${SUBPATH_PREFIX}/` } });
+
+console.log('› serving');
+const subServer = spawn(
+  'npx',
+  ['vite', 'preview', '--port', String(SUBPATH_PORT), '--strictPort', '--host', '127.0.0.1'],
+  { stdio: 'ignore', env: { ...process.env, APP_BASE: `${SUBPATH_PREFIX}/` } },
+);
+
+let subUp = false;
+for (let i = 0; i < 40 && !subUp; i++) {
+  await sleep(250);
+  subUp = await fetch(`http://127.0.0.1:${SUBPATH_PORT}${SUBPATH_PREFIX}/`)
+    .then((r) => r.ok)
+    .catch(() => false);
+}
+if (!subUp) {
+  subServer.kill();
+  console.error('subpath preview server never came up');
+  process.exit(1);
+}
+
+const subpath = spawnSync('node', ['e2e/subpath.mjs'], {
+  stdio: 'inherit',
+  env: {
+    ...process.env,
+    SUBPATH_PORT: String(SUBPATH_PORT),
+    SUBPATH_PREFIX,
+    ...(chromium ? { CHROMIUM_PATH: chromium } : {}),
+  },
+});
+
+subServer.kill();
+process.exit(subpath.status ?? 1);

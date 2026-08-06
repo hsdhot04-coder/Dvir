@@ -20,7 +20,7 @@ export function AppShell() {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-surface)] p-4 lg:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
-          <img src="/favicon.svg" alt="" width={28} height={28} className="rounded-lg" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} className="rounded-lg" />
           <span className="text-sm font-semibold">Expenses</span>
         </div>
 

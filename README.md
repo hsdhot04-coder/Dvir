@@ -22,14 +22,25 @@ script-writable storage for sites you have not opened in about a week — unless
 the site is on your home screen. Everything you enter lives in that one browser
 on that one device.
 
-Pushing to the app's branch builds and publishes it to GitHub Pages; the
-workflow is in `.github/workflows/pages.yml`.
+Two ways to get it onto a phone:
+
+- **GitHub Pages** — pushing to the app's branch builds and publishes it
+  (`.github/workflows/pages.yml`). This is the real PWA: installable, offline,
+  service worker and all. GitHub only serves Pages from a **public** repository
+  unless the account is on a paid plan, so a private repo has to be made public
+  first or the deploy step fails.
+- **One HTML file** — `npm run build:single` folds the entire app into a single
+  self-contained page with no service worker, no code splitting and hash routes,
+  for hosts that serve one file under a content-security policy that blocks
+  external requests. `npm run check:single` drives that build in a real browser
+  under such a policy, because a missed external reference is invisible in the
+  normal build and renders a blank page there.
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 npm test           # 460 unit + integration tests
-npm run e2e        # real-browser smoke run, 48 checks
+npm run e2e        # real-browser smoke run, 56 checks across two builds
 npm run build      # production build
 ```
 

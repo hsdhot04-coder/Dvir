@@ -23,3 +23,6 @@ pnpm-debug.log*
 # Generated PWA assets
 dev-dist
 e2e/screenshots
+
+# Single-file build output (scripts/build-single-file.mjs)
+dist-single/
