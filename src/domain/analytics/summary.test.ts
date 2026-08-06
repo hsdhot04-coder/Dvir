@@ -196,6 +196,32 @@ describe('monthlyTrend', () => {
     expect(t.map((p) => p.spentMinor)).toEqual([1000, 0, 3000]);
   });
 
+  it('agrees with summarizeMonth for every month', () => {
+    // The trend used to bucket purely by sign, so a refund read as income here
+    // while reducing its category in the breakdown — the same month reported
+    // two different ways depending on which chart you looked at.
+    const rows = [
+      makeTransaction({ postedDate: '2026-01-15', amountMinor: -1000, categoryId: CAT.groceries }),
+      makeTransaction({ postedDate: '2026-02-10', amountMinor: -5000, categoryId: CAT.groceries }),
+      makeTransaction({ postedDate: '2026-02-18', amountMinor: 2000, categoryId: CAT.groceries }),
+      makeTransaction({ postedDate: '2026-02-20', amountMinor: 400000, categoryId: CAT.income }),
+      makeTransaction({ postedDate: '2026-03-01', amountMinor: -80000, categoryId: CAT.transfer }),
+    ];
+    const months = ['2026-01', '2026-02', '2026-03'] as const;
+    const trend = monthlyTrend(rows, months, opts);
+
+    months.forEach((month, i) => {
+      const summary = summarizeMonth(rows, month, opts);
+      expect(trend[i]!.spentMinor).toBe(summary.spentMinor);
+      expect(trend[i]!.incomeMinor).toBe(summary.incomeMinor);
+      expect(trend[i]!.netMinor).toBe(summary.netMinor);
+    });
+
+    // Specifically: February's $20 refund reduces spend and is NOT income.
+    expect(trend[1]!.spentMinor).toBe(3000);
+    expect(trend[1]!.incomeMinor).toBe(400000);
+  });
+
   it('tracks income and net separately', () => {
     const rows = [
       makeTransaction({ postedDate: '2026-03-01', amountMinor: 500000, categoryId: CAT.income }),

@@ -65,10 +65,16 @@ export type ValidationResult =
  * place untrusted JSON enters the app, and the failure messages need to tell the
  * user something actionable rather than surface a library's path expression.
  */
+/**
+ * @param verifyChecksum accepts a file whose digest matches ANY scheme this app
+ *   has ever written. Passing a single "compute the digest" function instead
+ *   would silently reject every backup taken before a digest change — and in a
+ *   local-only app, that file may be the sole copy of the data.
+ */
 export function validateBackup(
   parsed: unknown,
   currentSchemaVersion: number,
-  computeChecksum: (data: BackupData) => string,
+  verifyChecksum: (data: BackupData, expected: string) => boolean,
 ): ValidationResult {
   if (typeof parsed !== 'object' || parsed === null) {
     return { ok: false, error: 'That file is not a backup — it does not contain a JSON object.' };
@@ -109,8 +115,7 @@ export function validateBackup(
 
   const complete = data as BackupData;
   if (typeof file.checksum === 'string' && file.checksum !== '') {
-    const actual = computeChecksum(complete);
-    if (actual !== file.checksum) {
+    if (!verifyChecksum(complete, file.checksum)) {
       return {
         ok: false,
         error:
