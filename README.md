@@ -1,16 +1,35 @@
 # Expense Tracker
 
 A local-first expense tracker: log what you spend, import statements from your
-bank, see where the money goes, find the subscriptions you forgot about, and set
-budgets.
+bank, see where the money goes, find the subscriptions you forgot about, set
+budgets, and track what you are actually worth.
 
 **Everything stays in your browser.** There is no server, no account, and no
 third party. That is a real trade — see [Your data](#your-data-please-read).
 
+## Put it on your phone
+
+The app is a PWA, so it installs from the browser — there is no app store
+listing and nothing to sign into.
+
+1. Open the site in your phone's browser.
+2. **iPhone (Safari):** Share → *Add to Home Screen*.
+   **Android (Chrome):** ⋮ → *Add to Home screen* / *Install app*.
+3. Launch it from the icon. It runs full screen and works offline.
+
+**Install it rather than bookmarking it, and export backups.** Safari clears
+script-writable storage for sites you have not opened in about a week — unless
+the site is on your home screen. Everything you enter lives in that one browser
+on that one device.
+
+Pushing to the app's branch builds and publishes it to GitHub Pages; the
+workflow is in `.github/workflows/pages.yml`.
+
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 412 unit + integration tests
+npm test           # 460 unit + integration tests
+npm run e2e        # real-browser smoke run, 48 checks
 npm run build      # production build
 ```
 
@@ -82,6 +101,9 @@ uploaded. That is the point — and it has consequences worth knowing:
 | **Reports** | Any date range, and a cash-flow Sankey from income sources through categories to what was left over. Every figure matches the dashboard for the same month. |
 | **Recurring** | Finds charges that repeat, tells subscriptions from bills, predicts the next date, and flags price rises. |
 | **Budgets** | Per-category monthly limits with effective dating, optional rollover, and a projected month-end pace. |
+| **Accounts** | Manual balances with history, and net worth over time. Liabilities subtract; gaps stay gaps. |
+| **Goals** | Save up to an amount or pay a balance down, tracked against real account balances. |
+| **Investments** | Holdings with fractional shares, valued at prices you enter. No live quotes — see below. |
 
 ### Things it deliberately does not do
 
@@ -93,7 +115,16 @@ uploaded. That is the point — and it has consequences worth knowing:
 - **Auto-categorisation and recurrence detection are heuristics.** They will be
   wrong sometimes, and every number derived from them inherits that. Both are
   always one tap from a correction.
-- **One currency per account.** Foreign-currency transactions are out of scope.
+- **One currency per account.** Foreign-currency transactions are out of scope,
+  and net worth totals only accounts in the app's currency — it names the ones
+  it left out rather than converting at a rate it does not have.
+- **It does not fetch stock prices.** No network means every price is one you
+  typed. Nothing here is called "market value", every figure is dated, and no
+  return is shown at all unless every holding has a cost basis.
+- **Balances are self-reported and lag.** Update three of six accounts and the
+  chart still draws a confident line across all six. It carries the last reading
+  forward, dashes the line once anything is over 45 days old, and names the
+  accounts it has nothing for.
 
 ---
 
@@ -122,13 +153,25 @@ src/
   db/          Dexie schema, migrations, repositories
   providers/   csv/ ofx/ — the TransactionProvider interface, and plaid/README.md
   import/      the pipeline: normalise → dedup → categorise → commit
-  routes/      dashboard · transactions · reports · budgets · recurring · import · settings
+  routes/      dashboard · transactions · reports · accounts · budgets · goals
+               investments · recurring · import · settings
   backup/      JSON export and restore
 ```
 
 Keeping `domain/` pure is what makes the interesting logic — dedup, cadence
 detection, budget maths — testable without a browser, and it is where most of the
-412 tests live.
+460 tests live.
+
+### The sign of a debt
+
+`balanceMinor` is **always the positive number the statement shows**. A card with
+$1,200 owed stores `+120000`; a $240,000 mortgage stores `+24000000`. Exactly one
+function — `netWorthContribution()` in `domain/accounts.ts` — turns that into a
+signed contribution, and nothing else in the app may negate a balance.
+
+Storing debts negative looks tidier right up until someone enters a card balance
+the way it appears on their statement. Then net worth **rises as their debt
+grows**, with no visible symptom until the number is badly wrong.
 
 ### Charts
 

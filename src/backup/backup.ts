@@ -108,6 +108,9 @@ export async function readAll(database: ExpenseDb = defaultDb): Promise<BackupDa
     importBatches,
     alerts,
     settings,
+    balanceSnapshots,
+    goals,
+    holdings,
   ] = await Promise.all([
     database.accounts.toArray(),
     database.categories.toArray(),
@@ -120,6 +123,9 @@ export async function readAll(database: ExpenseDb = defaultDb): Promise<BackupDa
     database.importBatches.toArray(),
     database.alerts.toArray(),
     database.settings.toArray(),
+    database.balanceSnapshots.toArray(),
+    database.goals.toArray(),
+    database.holdings.toArray(),
   ]);
   return {
     accounts,
@@ -133,6 +139,9 @@ export async function readAll(database: ExpenseDb = defaultDb): Promise<BackupDa
     importBatches,
     alerts,
     settings,
+    balanceSnapshots,
+    goals,
+    holdings,
   };
 }
 

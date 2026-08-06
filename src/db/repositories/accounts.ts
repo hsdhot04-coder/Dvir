@@ -57,20 +57,48 @@ export async function update(
   await database.accounts.update(id, { ...changes, updatedAt: now() });
 }
 
-/** Accounts holding transactions are archived, not deleted. */
+/**
+ * Accounts holding transactions are archived, not deleted.
+ *
+ * A genuine delete has to take its dependents with it. A balance snapshot or a
+ * holding pointing at a missing account would keep contributing to net worth
+ * with nothing on screen to explain where the money came from; a goal would
+ * quietly under-count instead.
+ */
 export async function remove(
   id: Uuid,
   database: ExpenseDb = defaultDb,
 ): Promise<'deleted' | 'archived'> {
-  return database.transaction('rw', database.accounts, database.transactions, async () => {
-    const inUse = await database.transactions.where('accountId').equals(id).count();
-    if (inUse > 0) {
-      await database.accounts.update(id, { archived: true, updatedAt: now() });
-      return 'archived' as const;
-    }
-    await database.accounts.delete(id);
-    return 'deleted' as const;
-  });
+  return database.transaction(
+    'rw',
+    database.accounts,
+    database.transactions,
+    database.balanceSnapshots,
+    database.holdings,
+    database.goals,
+    async () => {
+      const inUse = await database.transactions.where('accountId').equals(id).count();
+      if (inUse > 0) {
+        await database.accounts.update(id, { archived: true, updatedAt: now() });
+        return 'archived' as const;
+      }
+      await database.balanceSnapshots.where('accountId').equals(id).delete();
+      await database.holdings.where('accountId').equals(id).delete();
+
+      const goals = await database.goals.toArray();
+      const stamp = now();
+      for (const goal of goals) {
+        if (!goal.accountIds.includes(id)) continue;
+        await database.goals.update(goal.id, {
+          accountIds: goal.accountIds.filter((a) => a !== id),
+          updatedAt: stamp,
+        });
+      }
+
+      await database.accounts.delete(id);
+      return 'deleted' as const;
+    },
+  );
 }
 
 /** Find an account previously linked to a provider's account id. */

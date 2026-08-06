@@ -2,10 +2,13 @@ import Dexie, { type Table } from 'dexie';
 import type {
   Account,
   Alert,
+  BalanceSnapshot,
   Budget,
   BudgetPeriod,
   CategorizationRule,
   Category,
+  Goal,
+  Holding,
   ImportBatch,
   ImportProfile,
   RecurringSeries,
@@ -17,7 +20,7 @@ import type {
  * The schema version. Mirrored into every JSON export so a backup taken today
  * can be migrated forward by a future build.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export class ExpenseDb extends Dexie {
   accounts!: Table<Account, string>;
@@ -31,6 +34,9 @@ export class ExpenseDb extends Dexie {
   importBatches!: Table<ImportBatch, string>;
   alerts!: Table<Alert, string>;
   settings!: Table<Settings, string>;
+  balanceSnapshots!: Table<BalanceSnapshot, string>;
+  goals!: Table<Goal, string>;
+  holdings!: Table<Holding, string>;
 
   constructor(name = 'expense-tracker') {
     super(name);
@@ -72,6 +78,51 @@ export class ExpenseDb extends Dexie {
       alerts: 'id, kind, subjectId, month, createdAt, readAt, dismissedAt',
       settings: 'id',
     });
+
+    // ------------------------------------------------------------------
+    // Version 2 — accounts gain a history, plus goals and holdings.
+    //
+    // All three stores land in ONE version block even though the goals and
+    // investments screens arrived later. Every extra version(n) is another
+    // migration each user's browser has to survive on the way forward, and
+    // three empty stores cost nothing to create.
+    //
+    //   [accountId+asOf]  the net-worth query: one account's history in date
+    //                     order. The row id is `${accountId}:${asOf}`, so one
+    //                     snapshot per account per day is structural rather
+    //                     than something application code has to remember.
+    // ------------------------------------------------------------------
+    this.version(2)
+      .stores({
+        accounts: 'id, name, type, archived, externalId, sortOrder',
+        balanceSnapshots: 'id, accountId, asOf, [accountId+asOf]',
+        goals: 'id, archived, sortOrder, targetDate',
+        holdings: 'id, accountId, symbol, archived',
+      })
+      .upgrade(async (tx) => {
+        /*
+         * Carry each account's last reported balance into the history.
+         *
+         * Without this the net-worth chart opens empty for every existing user
+         * even though the app already knew their balances. `balanceMinor` stays
+         * on the account as the "latest known" convenience field; the snapshot
+         * is what the series reads.
+         */
+        const accounts = await tx.table('accounts').toArray();
+        const stamp = Date.now();
+        const seeded = accounts
+          .filter((a) => typeof a.balanceMinor === 'number' && typeof a.balanceAsOf === 'string')
+          .map((a) => ({
+            id: `${a.id}:${a.balanceAsOf}`,
+            accountId: a.id,
+            asOf: a.balanceAsOf,
+            balanceMinor: a.balanceMinor,
+            note: 'Imported from the balance your bank last reported.',
+            createdAt: stamp,
+            updatedAt: stamp,
+          }));
+        if (seeded.length > 0) await tx.table('balanceSnapshots').bulkPut(seeded);
+      });
   }
 }
 

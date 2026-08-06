@@ -288,6 +288,101 @@ check('more page lists the overflow destinations',
   /Recurring/.test(moreText) && /Import/.test(moreText) && /Settings/.test(moreText));
 await page.screenshot({ path: `${SHOTS}/18-more.png`, fullPage: true });
 
+// ------------------------------------------------- 14. accounts and net worth
+await page.goto(`${BASE}/accounts`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+check('accounts page lists the imported account',
+  (await page.getByRole('button', { name: 'Update balance' }).count()) > 0);
+
+// The import wizard created an account but never a balance, so net worth starts
+// as "—" rather than as a confident zero.
+let acctText = await page.locator('body').innerText();
+check('net worth is unknown, not zero, before any balance', /Net worth\s*\n\s*—/.test(acctText),
+  acctText.split('\n').slice(0, 6).join(' | '));
+
+const balanceDialog = () => page.getByRole('dialog').filter({ hasText: 'As of' });
+const accountDialog = () => page.getByRole('dialog').filter({ hasText: 'Last four digits' });
+
+async function setBalance(index, amount) {
+  await page.getByRole('button', { name: 'Update balance' }).nth(index).click();
+  await page.waitForTimeout(400);
+  await balanceDialog().getByRole('textbox', { name: 'Balance' }).fill(amount);
+  await page.getByRole('button', { name: 'Save balance' }).click();
+  await page.waitForTimeout(1000);
+}
+
+async function addAccount(name, type) {
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.waitForTimeout(400);
+  const d = accountDialog();
+  await d.getByRole('textbox', { name: 'Name' }).fill(name);
+  await d.getByRole('combobox', { name: 'Type' }).selectOption(type);
+  await d.getByRole('button', { name: 'Save' }).click();
+  await page.waitForTimeout(1000);
+}
+
+await setBalance(0, '4200.00');
+acctText = await page.locator('body').innerText();
+check('net worth appears once a balance is recorded', acctText.includes('$4,200.00'),
+  acctText.split('\n').slice(0, 6).join(' | '));
+
+// A credit card balance is entered as the positive number the statement shows,
+// and must SUBTRACT. Getting this backwards makes net worth rise with debt.
+await addAccount('Test Card', 'credit');
+await setBalance(1, '1200.00');
+acctText = await page.locator('body').innerText();
+check('a card balance subtracts rather than adds', acctText.includes('$3,000.00'),
+  acctText.replace(/\n+/g, ' ').slice(0, 140));
+await page.screenshot({ path: `${SHOTS}/19-accounts.png`, fullPage: true });
+
+// ------------------------------------------------- 15. goals
+await page.goto(`${BASE}/goals`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+await page.getByRole('button', { name: 'Add', exact: true }).click();
+await page.waitForTimeout(400);
+const goalDialog = page.getByRole('dialog').filter({ hasText: 'Accounts' });
+await goalDialog.getByRole('textbox', { name: 'Name' }).fill('Emergency fund');
+await goalDialog.getByRole('textbox', { name: 'Target amount' }).fill('8400.00');
+await goalDialog.locator('input[type=checkbox]').first().check();
+await goalDialog.getByRole('button', { name: 'Save' }).click();
+await page.waitForTimeout(1000);
+const goalText = await page.locator('body').innerText();
+check('goal tracks against the real balance',
+  goalText.includes('Emergency fund') && /50%/.test(goalText),
+  goalText.replace(/\n+/g, ' ').slice(0, 160));
+check('goal shows what is left to save', /to go/.test(goalText));
+await page.screenshot({ path: `${SHOTS}/20-goals.png`, fullPage: true });
+
+// ------------------------------------------------- 16. investments
+await page.goto(`${BASE}/investments`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+check('investments explains it needs an investment account',
+  (await page.locator('body').innerText()).includes('No investment account yet'));
+
+await page.goto(`${BASE}/accounts`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+await addAccount('Brokerage', 'investment');
+
+await page.goto(`${BASE}/investments`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+await page.getByRole('button', { name: 'Add', exact: true }).click();
+await page.waitForTimeout(400);
+const holdDialog = page.getByRole('dialog').filter({ hasText: 'Cost basis' });
+await holdDialog.getByRole('textbox', { name: 'Symbol' }).fill('VTI');
+await holdDialog.getByRole('textbox', { name: 'Name' }).fill('Total Market');
+await holdDialog.getByRole('textbox', { name: 'Quantity' }).fill('10.5');
+await holdDialog.getByRole('textbox', { name: /Price per share/ }).fill('284.50');
+await holdDialog.getByRole('button', { name: 'Save' }).click();
+await page.waitForTimeout(1000);
+const invText = await page.locator('body').innerText();
+// 10.5 x 284.50 = 2987.25. A float path would land a cent off.
+check('a fractional holding values exactly', invText.includes('$2,987.25'),
+  invText.replace(/\n+/g, ' ').slice(0, 160));
+check('no return is claimed without a cost basis', /No return shown/.test(invText));
+check('the value is dated rather than called market value',
+  /Priced as of/.test(invText) && !/market value/i.test(invText));
+await page.screenshot({ path: `${SHOTS}/21-investments.png`, fullPage: true });
+
 // ---------------------------------------------------------------- console
 const realErrors = consoleErrors.filter((e) => !/favicon|manifest|Failed to load resource.*sw\.js|net::ERR_INTERNET_DISCONNECTED|Failed to fetch/i.test(e));
 check('no console errors', realErrors.length === 0, realErrors.slice(0, 3).join(' | '));

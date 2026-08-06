@@ -14,7 +14,15 @@ export type Uuid = string;
 
 // ---------------------------------------------------------------- Account ---
 
-export type AccountType = 'checking' | 'savings' | 'credit' | 'cash' | 'loan' | 'other';
+export type AccountType =
+  | 'checking'
+  | 'savings'
+  | 'credit'
+  | 'cash'
+  | 'loan'
+  | 'investment'
+  | 'property'
+  | 'other';
 
 export interface Account {
   id: Uuid;
@@ -35,6 +43,90 @@ export interface Account {
    * imported amounts are negated so the app's "negative = outflow" rule holds.
    */
   invertAmounts?: boolean;
+  /**
+   * Overrides the default for the account's type. Set it when a type's usual
+   * sign is wrong for this account — a "loan" you are owed, say.
+   *
+   * The balance itself is ALWAYS the positive number the statement shows: a card
+   * with $1,200 owed stores +120000. Only netWorthContribution() flips a sign.
+   */
+  isLiability?: boolean;
+  /** Default true. Off for an account you track but do not count as wealth. */
+  includeInNetWorth?: boolean;
+  sortOrder?: number;
+  archived: boolean;
+  createdAt: Millis;
+  updatedAt: Millis;
+}
+
+// -------------------------------------------------------- BalanceSnapshot ---
+
+/**
+ * What an account was worth on a given day, as you entered it.
+ *
+ * The id is `${accountId}:${asOf}` — the same composite-key idempotency
+ * BudgetPeriod uses. One snapshot per account per day; entering today's balance
+ * twice corrects it rather than stacking a second reading.
+ */
+export interface BalanceSnapshot {
+  id: Uuid;
+  accountId: Uuid;
+  asOf: IsoDate;
+  /** Positive as the statement shows it. See Account.isLiability. */
+  balanceMinor: Minor;
+  note?: string;
+  createdAt: Millis;
+  updatedAt: Millis;
+}
+
+// ------------------------------------------------------------------ Goal ---
+
+export type GoalKind = 'savings' | 'debt-payoff';
+
+/**
+ * Progress is never stored — see domain/goals.ts. There is no GoalPeriod store
+ * because, unlike a budget, a goal has no monthly close to materialise.
+ */
+export interface Goal {
+  id: Uuid;
+  name: string;
+  kind: GoalKind;
+  /** For savings, the amount to reach. For debt payoff, the balance to clear. */
+  targetMinor: Minor;
+  /** Accounts whose balances count toward this goal. */
+  accountIds: Uuid[];
+  /** Starting point for debt payoff, so progress is measured from somewhere. */
+  startingMinor?: Minor;
+  targetDate?: IsoDate;
+  icon?: string;
+  note?: string;
+  sortOrder: number;
+  archived: boolean;
+  createdAt: Millis;
+  updatedAt: Millis;
+}
+
+// --------------------------------------------------------------- Holding ---
+
+/**
+ * One position in an investment account.
+ *
+ * Quantity is integer THOUSANDTHS of a share. Fractional shares are ordinary
+ * now, and a float here would drift against the integer-minor-units discipline
+ * every other number in this app follows.
+ *
+ * There are no live prices — this app has no network. `priceAsOf` is shown
+ * everywhere the value is, and the value is never called "market value".
+ */
+export interface Holding {
+  id: Uuid;
+  accountId: Uuid;
+  symbol?: string;
+  name: string;
+  quantityMilli: number;
+  priceMinor: Minor;
+  priceAsOf: IsoDate;
+  costBasisMinor?: Minor;
   archived: boolean;
   createdAt: Millis;
   updatedAt: Millis;

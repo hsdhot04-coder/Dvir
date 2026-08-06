@@ -1,4 +1,4 @@
-import type { Category, Transaction, Uuid } from '@/domain/types';
+import type { Account, BalanceSnapshot, Category, Goal, Holding, Transaction, Uuid } from '@/domain/types';
 import { TRANSFER_ID, UNCATEGORIZED_ID } from '@/domain/types';
 import { normalizeMerchant } from '@/domain/merchant/normalize';
 import { makeDedupKey } from '@/domain/dedup/key';
@@ -74,3 +74,69 @@ export const CAT = {
   coffee: 'cat-coffee',
   income: 'cat-income',
 } as const satisfies Record<string, Uuid>;
+
+export function makeAccount(overrides: Partial<Account> = {}): Account {
+  seq += 1;
+  return {
+    id: overrides.id ?? `acct-${seq}`,
+    name: overrides.name ?? `Account ${seq}`,
+    type: overrides.type ?? 'checking',
+    currency: overrides.currency ?? 'USD',
+    archived: overrides.archived ?? false,
+    createdAt: overrides.createdAt ?? seq,
+    updatedAt: overrides.updatedAt ?? seq,
+    ...overrides,
+  };
+}
+
+/**
+ * The id is composite by design — `${accountId}:${asOf}` — so building one by
+ * hand with a random id would sidestep the one-per-account-per-day rule the
+ * repository relies on.
+ */
+export function makeBalanceSnapshot(overrides: Partial<BalanceSnapshot> = {}): BalanceSnapshot {
+  seq += 1;
+  const accountId = overrides.accountId ?? 'acct-1';
+  const asOf = overrides.asOf ?? '2026-03-31';
+  return {
+    id: overrides.id ?? `${accountId}:${asOf}`,
+    accountId,
+    asOf,
+    balanceMinor: overrides.balanceMinor ?? 100000,
+    createdAt: overrides.createdAt ?? seq,
+    updatedAt: overrides.updatedAt ?? seq,
+    ...overrides,
+  };
+}
+
+export function makeGoal(overrides: Partial<Goal> = {}): Goal {
+  seq += 1;
+  return {
+    id: overrides.id ?? `goal-${seq}`,
+    name: overrides.name ?? `Goal ${seq}`,
+    kind: overrides.kind ?? 'savings',
+    targetMinor: overrides.targetMinor ?? 1000000,
+    accountIds: overrides.accountIds ?? ['acct-1'],
+    sortOrder: overrides.sortOrder ?? seq,
+    archived: overrides.archived ?? false,
+    createdAt: overrides.createdAt ?? seq,
+    updatedAt: overrides.updatedAt ?? seq,
+    ...overrides,
+  };
+}
+
+export function makeHolding(overrides: Partial<Holding> = {}): Holding {
+  seq += 1;
+  return {
+    id: overrides.id ?? `hold-${seq}`,
+    accountId: overrides.accountId ?? 'acct-1',
+    name: overrides.name ?? `Holding ${seq}`,
+    quantityMilli: overrides.quantityMilli ?? 1000,
+    priceMinor: overrides.priceMinor ?? 10000,
+    priceAsOf: overrides.priceAsOf ?? '2026-03-31',
+    archived: overrides.archived ?? false,
+    createdAt: overrides.createdAt ?? seq,
+    updatedAt: overrides.updatedAt ?? seq,
+    ...overrides,
+  };
+}

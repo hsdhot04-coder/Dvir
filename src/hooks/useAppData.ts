@@ -1,6 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/db';
 import * as accountsRepo from '@/db/repositories/accounts';
+import * as balancesRepo from '@/db/repositories/balances';
+import * as goalsRepo from '@/db/repositories/goals';
+import * as holdingsRepo from '@/db/repositories/holdings';
 import * as categoriesRepo from '@/db/repositories/categories';
 import * as settingsRepo from '@/db/repositories/settings';
 import * as txnRepo from '@/db/repositories/transactions';
@@ -56,4 +59,18 @@ export function useTransactionCount() {
 
 export function useTrashCount() {
   return useLiveQuery(() => db.transactions.where('deletedAt').above(0).count(), [], undefined);
+}
+
+// ------------------------------------------------------- balances & wealth ---
+
+export function useBalanceSnapshots() {
+  return useLiveQuery(() => balancesRepo.list(), [], undefined);
+}
+
+export function useGoals() {
+  return useLiveQuery(() => goalsRepo.list(), [], undefined);
+}
+
+export function useHoldings() {
+  return useLiveQuery(() => holdingsRepo.list(), [], undefined);
 }

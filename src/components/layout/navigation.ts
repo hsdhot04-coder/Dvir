@@ -1,5 +1,8 @@
 import {
+  ChartCandlestick,
   ChartPie,
+  Flag,
+  Landmark,
   Ellipsis,
   LayoutDashboard,
   ListPlus,
@@ -35,7 +38,7 @@ export const PRIMARY_NAV: NavItem[] = [
     to: '/more',
     label: 'More',
     icon: Ellipsis,
-    activeFor: ['/recurring', '/import', '/settings', '/accounts'],
+    activeFor: ['/accounts', '/goals', '/investments', '/recurring', '/import', '/settings'],
   },
 ];
 
@@ -52,7 +55,10 @@ export const SIDEBAR_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
     title: 'Money',
     items: [
       { to: '/transactions', label: 'Activity', icon: ListPlus },
+      { to: '/accounts', label: 'Accounts', icon: Landmark },
       { to: '/budgets', label: 'Budgets', icon: Target },
+      { to: '/goals', label: 'Goals', icon: Flag },
+      { to: '/investments', label: 'Investments', icon: ChartCandlestick },
       { to: '/recurring', label: 'Recurring', icon: Repeat },
     ],
   },
@@ -64,6 +70,9 @@ export const SIDEBAR_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
 
 /** Everything the "More" page lists. */
 export const MORE_ITEMS: NavItem[] = [
+  { to: '/accounts', label: 'Accounts', icon: Landmark },
+  { to: '/goals', label: 'Goals', icon: Flag },
+  { to: '/investments', label: 'Investments', icon: ChartCandlestick },
   { to: '/recurring', label: 'Recurring', icon: Repeat },
   { to: '/import', label: 'Import', icon: Upload },
   { to: '/settings', label: 'Settings', icon: Settings },
