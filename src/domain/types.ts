@@ -368,6 +368,8 @@ export interface Settings {
   lastExportAt?: Millis;
   exportReminderDays: number;
   storagePersistedGranted?: boolean;
+  /** Set once the Reports income-split offer has been accepted or dismissed. */
+  incomeSplitPromptDismissedAt?: Millis;
   onboardingComplete: boolean;
   updatedAt: Millis;
 }

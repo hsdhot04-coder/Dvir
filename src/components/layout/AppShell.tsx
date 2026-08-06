@@ -1,58 +1,66 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Suspense } from 'react';
-import { LayoutDashboard, ListPlus, Repeat, Target, Upload, Plus, Settings } from 'lucide-react';
+import { Plus, Settings } from 'lucide-react';
+import { PRIMARY_NAV, SIDEBAR_SECTIONS, type NavItem } from './navigation';
 import { cn } from '@/lib/cn';
 import { Toaster } from '@/components/ui/Toaster';
 import { useUiStore } from '@/stores/uiStore';
 import { UpdatePrompt } from './UpdatePrompt';
 import { BackupNudge } from './BackupNudge';
 
-const NAV = [
-  { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
-  { to: '/transactions', label: 'Activity', icon: ListPlus, end: false },
-  { to: '/budgets', label: 'Budgets', icon: Target, end: false },
-  { to: '/recurring', label: 'Recurring', icon: Repeat, end: false },
-  { to: '/import', label: 'Import', icon: Upload, end: false },
-];
-
 export function AppShell() {
   const setQuickAddOpen = useUiStore((s) => s.setQuickAddOpen);
+  const location = useLocation();
+
+  const isActive = (item: NavItem): boolean =>
+    item.activeFor?.some((path) => location.pathname.startsWith(path)) ?? false;
 
   return (
     <div className="min-h-dvh bg-[var(--color-surface-2)] text-[var(--color-ink)]">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-[var(--color-line)] bg-[var(--color-surface)] p-4 lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-surface)] p-4 lg:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
           <img src="/favicon.svg" alt="" width={28} height={28} className="rounded-lg" />
           <span className="text-sm font-semibold">Expenses</span>
         </div>
-        <nav className="flex flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors',
-                  isActive
-                    ? 'bg-[var(--color-brand)]/12 font-medium text-[var(--color-brand-ink)]'
-                    : 'text-[var(--color-ink-2)] hover:bg-[var(--color-surface-2)]',
-                )
-              }
-            >
-              <Icon size={18} aria-hidden />
-              {label}
-            </NavLink>
+
+        <nav className="flex flex-col gap-4">
+          {SIDEBAR_SECTIONS.map((section) => (
+            <div key={section.title}>
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-ink-3)]">
+                {section.title}
+              </p>
+              <div className="flex flex-col gap-0.5">
+                {section.items.map(({ to, label, icon: Icon, end }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    end={end}
+                    className={({ isActive: active }) =>
+                      cn(
+                        'flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors',
+                        active
+                          ? 'bg-[var(--color-brand)]/12 font-medium text-[var(--color-brand-ink)]'
+                          : 'text-[var(--color-ink-2)] hover:bg-[var(--color-surface-2)]',
+                      )
+                    }
+                  >
+                    <Icon size={18} aria-hidden />
+                    {label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
-        <div className="mt-auto">
+
+        <div className="mt-auto pt-4">
           <NavLink
             to="/settings"
-            className={({ isActive }) =>
+            className={({ isActive: active }) =>
               cn(
                 'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm',
-                isActive
+                active
                   ? 'bg-[var(--color-brand)]/12 font-medium text-[var(--color-brand-ink)]'
                   : 'text-[var(--color-ink-2)] hover:bg-[var(--color-surface-2)]',
               )
@@ -97,20 +105,22 @@ export function AppShell() {
       {/* Mobile bottom nav */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--color-line)] bg-[var(--color-surface)]/95 backdrop-blur safe-bottom lg:hidden">
         <ul className="flex">
-          {NAV.map(({ to, label, icon: Icon, end }) => (
-            <li key={to} className="flex-1">
+          {PRIMARY_NAV.map((item) => (
+            <li key={item.to} className="flex-1">
               <NavLink
-                to={to}
-                end={end}
-                className={({ isActive }) =>
+                to={item.to}
+                end={item.end}
+                className={({ isActive: active }) =>
                   cn(
                     'flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium',
-                    isActive ? 'text-[var(--color-brand-ink)]' : 'text-[var(--color-ink-3)]',
+                    active || isActive(item)
+                      ? 'text-[var(--color-brand-ink)]'
+                      : 'text-[var(--color-ink-3)]',
                   )
                 }
               >
-                <Icon size={20} aria-hidden />
-                {label}
+                <item.icon size={20} aria-hidden />
+                {item.label}
               </NavLink>
             </li>
           ))}

@@ -236,6 +236,24 @@ export async function listSince(from: IsoDate, database: ExpenseDb = defaultDb):
   return rows.filter((t) => !t.deletedAt);
 }
 
+/**
+ * Live transactions within an inclusive date window.
+ *
+ * Range-scoped rather than reusing listSince: a twelve-month report should not
+ * pull the whole table, and postedDate is indexed for exactly this.
+ */
+export async function listBetween(
+  from: IsoDate,
+  to: IsoDate,
+  database: ExpenseDb = defaultDb,
+): Promise<Transaction[]> {
+  const rows = await database.transactions
+    .where('postedDate')
+    .between(from, to, true, true)
+    .toArray();
+  return rows.filter((t) => !t.deletedAt);
+}
+
 export async function listAllLive(database: ExpenseDb = defaultDb): Promise<Transaction[]> {
   const rows = await table(database).toArray();
   return rows.filter((t) => !t.deletedAt);

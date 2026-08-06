@@ -116,6 +116,23 @@ export function generateStream(seed = 20260401, options: GenerateOptions = {}): 
       });
     }
 
+    // A second income stream, so the cash-flow diagram's left column has more
+    // than one band to show.
+    push({
+      postedDate: iso(y, m, 11),
+      amountMinor: between(60000, 140000),
+      description: 'STRIPE TRANSFER CONSULTING INVOICE',
+    });
+
+    // Quarterly interest, exercising a low-frequency income source.
+    if (i % 3 === 0) {
+      push({
+        postedDate: iso(y, m, 28),
+        amountMinor: between(800, 4200),
+        description: 'NAVY FEDERAL SAVINGS INTEREST PAID',
+      });
+    }
+
     // Rent on the 1st, fixed.
     push({ postedDate: iso(y, m, 1), amountMinor: -185000, description: 'PROPERTY MGMT RENT ACH DEBIT' });
 

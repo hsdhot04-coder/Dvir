@@ -20,7 +20,7 @@ interface SeedCategory {
   kind: Category['kind'];
   color: string;
   icon: string;
-  children?: Array<{ id: string; name: string }>;
+  children?: Array<{ id: string; name: string; icon?: string }>;
 }
 
 export const SEED_CATEGORIES: SeedCategory[] = [
@@ -83,9 +83,31 @@ export const SEED_CATEGORIES: SeedCategory[] = [
   { id: seedId(70), name: 'Personal Care', kind: 'expense', color: '#d946ef', icon: 'Sparkles' },
   { id: seedId(75), name: 'Travel', kind: 'expense', color: '#14b8a6', icon: 'Plane' },
   { id: seedId(80), name: 'Gifts & Donations', kind: 'expense', color: '#fb7185', icon: 'Gift' },
-  { id: seedId(90), name: 'Income', kind: 'income', color: '#16a34a', icon: 'Banknote' },
+  {
+    id: seedId(90),
+    name: 'Income',
+    kind: 'income',
+    color: '#16a34a',
+    icon: 'Banknote',
+    /*
+     * Income sources. The cash-flow diagram's left column is one band per
+     * source, so a single "Income" category collapses it to a single bar and
+     * the chart says nothing. The parent keeps id 90 and is never repurposed —
+     * the seeded rules and every existing user's transactions point at it.
+     */
+    children: [
+      { id: seedId(91), name: 'Paychecks', icon: 'Wallet' },
+      { id: seedId(92), name: 'Business & Freelance', icon: 'Briefcase' },
+      { id: seedId(93), name: 'Interest & Dividends', icon: 'Landmark' },
+      { id: seedId(94), name: 'Other Income', icon: 'CirclePlus' },
+    ],
+  },
   { id: seedId(95), name: 'Savings', kind: 'expense', color: '#0891b2', icon: 'PiggyBank' },
 ];
+
+/** Income source ids, referenced by the seeded rules and the split prompt. */
+export const INCOME_PARENT_ID = seedId(90);
+export const INCOME_SOURCE_IDS = [seedId(91), seedId(92), seedId(93), seedId(94)] as const;
 
 export function buildSeedCategories(timestamp = now()): Category[] {
   const out: Category[] = [];
@@ -110,7 +132,7 @@ export function buildSeedCategories(timestamp = now()): Category[] {
         parentId: c.id,
         kind: c.kind,
         color: c.color,
-        icon: c.icon,
+        icon: child.icon ?? c.icon,
         sortOrder: order++,
         isSystem: true,
         archived: false,

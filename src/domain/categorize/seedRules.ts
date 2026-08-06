@@ -37,6 +37,8 @@ export const CATEGORY_IDS = {
   travel: seedId(75),
   gifts: seedId(80),
   income: seedId(90),
+  paychecks: seedId(91),
+  businessIncome: seedId(92),
   savings: seedId(95),
 } as const;
 
@@ -154,9 +156,13 @@ export const SEED_RULES: SeedRuleSpec[] = [
   { match: 'FOREIGN TRANSACTION FEE', matchType: 'contains', categoryId: CATEGORY_IDS.fees },
 
   // --- income ---
-  { match: 'DIRECT DEP', matchType: 'contains', categoryId: CATEGORY_IDS.income, direction: 'in' },
-  { match: 'PAYROLL', matchType: 'contains', categoryId: CATEGORY_IDS.income, direction: 'in' },
-  { match: 'DIRECT DEPOSIT', matchType: 'contains', categoryId: CATEGORY_IDS.income, direction: 'in' },
+  // Point payroll at the Paychecks source so the cash-flow diagram separates it
+  // from other income rather than lumping everything into one band.
+  { match: 'DIRECT DEP', matchType: 'contains', categoryId: CATEGORY_IDS.paychecks, direction: 'in' },
+  { match: 'PAYROLL', matchType: 'contains', categoryId: CATEGORY_IDS.paychecks, direction: 'in' },
+  { match: 'DIRECT DEPOSIT', matchType: 'contains', categoryId: CATEGORY_IDS.paychecks, direction: 'in' },
+  { match: 'STRIPE', matchType: 'contains', categoryId: CATEGORY_IDS.businessIncome, direction: 'in' },
+  { match: 'INVOICE', matchType: 'contains', categoryId: CATEGORY_IDS.businessIncome, direction: 'in' },
 
   /*
    * Transfers.

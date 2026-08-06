@@ -10,7 +10,7 @@ third party. That is a real trade — see [Your data](#your-data-please-read).
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 336 unit + integration tests
+npm test           # 412 unit + integration tests
 npm run build      # production build
 ```
 
@@ -79,6 +79,7 @@ uploaded. That is the point — and it has consequences worth knowing:
 | **Log expenses** | Amount-first entry designed for standing at a register. Today/Yesterday in one tap, recents-first category grid, merchant autocomplete. |
 | **Import** | CSV and OFX/QFX, with column mapping, four-tier deduplication, per-import undo, and reusable profiles. |
 | **Dashboard** | Monthly spend with a month-over-month delta, a six-month trend, a ranked category breakdown, and top merchants. |
+| **Reports** | Any date range, and a cash-flow Sankey from income sources through categories to what was left over. Every figure matches the dashboard for the same month. |
 | **Recurring** | Finds charges that repeat, tells subscriptions from bills, predicts the next date, and flags price rises. |
 | **Budgets** | Per-category monthly limits with effective dating, optional rollover, and a projected month-end pace. |
 
@@ -121,13 +122,13 @@ src/
   db/          Dexie schema, migrations, repositories
   providers/   csv/ ofx/ — the TransactionProvider interface, and plaid/README.md
   import/      the pipeline: normalise → dedup → categorise → commit
-  routes/      dashboard · transactions · budgets · recurring · import · settings
+  routes/      dashboard · transactions · reports · budgets · recurring · import · settings
   backup/      JSON export and restore
 ```
 
 Keeping `domain/` pure is what makes the interesting logic — dedup, cadence
 detection, budget maths — testable without a browser, and it is where most of the
-336 tests live.
+412 tests live.
 
 ### Charts
 
@@ -138,6 +139,23 @@ slice — exactly the case where two slices become identical to a colourblind
 reader. Here identity comes from the label, never from colour alone. The two
 series colours were validated for colour-vision separation and contrast against
 both the light and dark surfaces.
+
+The cash-flow **Sankey** on Reports is the one place with more than two hues, and
+it is legal only because of a constraint the code enforces. Running the project's
+validator over the eight-slot palette against these surfaces: pairs that are
+*adjacent* in the palette pass (worst CVD ΔE 9.1 light, 8.4 dark); *arbitrary*
+pairs fail badly (green vs orange ΔE 3.2). So the expense column stacks in
+palette-slot order and **is never sorted by value** — every pair of bands a reader
+physically compares is an adjacent pair. `cashflow.ts` says so in a comment and
+`sankey.test.ts` asserts it, because breaking it has no visible symptom.
+
+Two consequences of taking proportionality seriously: band heights have **no
+minimum-height clamp** (a clamp would draw a small category larger than it is), so
+anything under 1.5% of the total folds into a labelled "Other" band *before*
+layout, and the caption says how many categories went in. And because three of
+the eight light-mode slots sit under 3:1 contrast, the **table view is mandatory
+relief, not a fallback** — it is also the default below 640px, where the diagram's
+labels cannot fit.
 
 ---
 

@@ -192,6 +192,102 @@ check('app works offline', offlineText.includes('Spent this month') || offlineTe
 await page.screenshot({ path: `${SHOTS}/14-offline.png` });
 await ctx.setOffline(false);
 
+// ------------------------------------------------- 11. reports agree with the dashboard
+// The whole point of routing every screen through one tally: the Reports page
+// and the Dashboard must not be able to disagree about the same month.
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1200);
+for (let i = 0; i < 5; i++) {
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await page.waitForTimeout(400);
+}
+await page.waitForTimeout(900);
+const dashText = await page.locator('body').innerText();
+const dashSpend = dashText.match(/Spent this month\s*\n\s*(\$[\d,]+\.\d{2})/)?.[1] ?? null;
+const monthLabel = await page.locator('h1').first().innerText();
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const [monthName, yearStr] = monthLabel.trim().split(' ');
+const monthKey = `${yearStr}-${String(MONTHS.indexOf(monthName) + 1).padStart(2, '0')}`;
+const lastDay = new Date(Date.UTC(Number(yearStr), MONTHS.indexOf(monthName) + 1, 0)).getUTCDate();
+check('read a spend total off the dashboard', dashSpend !== null && /^\d{4}-\d{2}$/.test(monthKey),
+  `${monthKey} ${dashSpend}`);
+
+await page.goto(`${BASE}/reports`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(1000);
+// Pin the report to exactly the month the dashboard is showing.
+// The range button is labelled with the range itself ("August 2026"), so it is
+// addressed by position rather than by a name that changes as you use it.
+await page.locator('main header button').first().click();
+await page.waitForTimeout(300);
+await page.getByLabel('From', { exact: true }).fill(`${monthKey}-01`);
+await page.getByLabel('To', { exact: true }).fill(`${monthKey}-${String(lastDay).padStart(2, '0')}`);
+await page.waitForTimeout(800);
+await page.locator('main header button').first().click(); // collapse the picker
+await page.waitForTimeout(600);
+const repText = await page.locator('body').innerText();
+const repSpend = repText.match(/total expenses\s*\n\s*(\$[\d,]+\.\d{2})/i)?.[1] ?? null;
+check('reports expenses match the dashboard for the same month', repSpend !== null && repSpend === dashSpend,
+  `dashboard ${dashSpend} vs reports ${repSpend}`);
+check('reports shows a savings rate tile', /savings rate/i.test(repText));
+
+// ------------------------------------------------- 12. the Sankey itself
+check('table is the default on a phone', (await page.getByRole('table').count()) > 0);
+check('phone explains why the diagram is hidden', /wider screen to label its bands/i.test(repText));
+await page.screenshot({ path: `${SHOTS}/15-reports-phone.png`, fullPage: true });
+
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.waitForTimeout(900);
+const sankeyTitle = page.locator('svg[role=img] title', { hasText: 'Cash flow:' });
+check('sankey renders at desktop width', (await sankeyTitle.count()) > 0,
+  (await sankeyTitle.first().innerText().catch(() => '')).slice(0, 80));
+
+// Ribbons are <path> under the chart svg; bands are <rect>. Both must exist and
+// carry the palette custom properties rather than a hard-coded colour.
+const sankeySvg = page.locator('svg[role=img]').filter({ has: page.locator('title', { hasText: 'Cash flow:' }) }).first();
+const ribbonFill = await sankeySvg.locator('path.sankey-ribbon').first().getAttribute('fill');
+check('ribbons use the themed palette tokens', /^var\(--chart-cat-/.test(ribbonFill ?? ''), String(ribbonFill));
+const bandFills = await sankeySvg.locator('path.sankey-ribbon').evaluateAll((els) =>
+  els.map((e) => getComputedStyle(e).fill));
+const blackBands = bandFills.filter((f) => f === 'rgb(0, 0, 0)' || f === 'none');
+check('no ribbon resolves to black (the tree-shaken-token bug)', blackBands.length === 0,
+  `${blackBands.length}/${bandFills.length} unresolved`);
+
+const modeCounts = {};
+for (const mode of ['Groups', 'Categories', 'Both']) {
+  await page.getByRole('button', { name: mode, exact: true }).click();
+  await page.waitForTimeout(700);
+  modeCounts[mode] = await sankeySvg.locator('rect[rx="2"]').count();
+  await page.screenshot({ path: `${SHOTS}/16-sankey-${mode.toLowerCase()}.png`, fullPage: true });
+}
+// Categories splits both sides down to leaves, so it always has more bands than
+// Groups. Both is >= Groups but may equal it: a group only sprouts a leaf column
+// when the breakdown is legible, and on a thin month none of them are.
+check('mode toggle changes the diagram',
+  modeCounts.Categories > modeCounts.Groups && modeCounts.Both >= modeCounts.Groups,
+  JSON.stringify(modeCounts));
+check('every mode draws bands', Object.values(modeCounts).every((n) => n > 2), JSON.stringify(modeCounts));
+check('footnote explains the compensating band',
+  /Left over|From savings or credit/.test(await page.locator('figcaption').first().innerText()));
+
+await page.emulateMedia({ colorScheme: 'dark' });
+await page.waitForTimeout(600);
+await page.screenshot({ path: `${SHOTS}/17-sankey-dark.png`, fullPage: true });
+const darkFills = await sankeySvg.locator('path.sankey-ribbon').evaluateAll((els) =>
+  els.map((e) => getComputedStyle(e).fill));
+check('dark mode swaps the palette', darkFills.join() !== bandFills.join());
+await page.emulateMedia({ colorScheme: 'light' });
+
+// ------------------------------------------------- 13. more, and back to the phone
+await page.setViewportSize({ width: 420, height: 900 });
+await page.waitForTimeout(800);
+check('table returns as the view on a phone', (await page.getByRole('table').count()) > 0);
+await page.goto(`${BASE}/more`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(600);
+const moreText = await page.locator('body').innerText();
+check('more page lists the overflow destinations',
+  /Recurring/.test(moreText) && /Import/.test(moreText) && /Settings/.test(moreText));
+await page.screenshot({ path: `${SHOTS}/18-more.png`, fullPage: true });
+
 // ---------------------------------------------------------------- console
 const realErrors = consoleErrors.filter((e) => !/favicon|manifest|Failed to load resource.*sw\.js|net::ERR_INTERNET_DISCONNECTED|Failed to fetch/i.test(e));
 check('no console errors', realErrors.length === 0, realErrors.slice(0, 3).join(' | '));

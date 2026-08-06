@@ -37,6 +37,7 @@
   --chart-axis: #c3c2b7;
   --chart-muted: #898781;
 
+
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     'Noto Sans', sans-serif;
@@ -44,8 +45,39 @@
 }
 
 @layer theme {
+  /*
+   * Categorical slots for the cash-flow diagram.
+   *
+   * Declared as plain custom properties rather than in @theme ON PURPOSE. These
+   * generate no utility classes, and Tailwind drops @theme variables it cannot
+   * see referenced in source — the Sankey builds its var name at runtime
+   * (`var(--chart-cat-${slot})`), so the literal never appears anywhere for the
+   * scanner to find and every band silently rendered black.
+   *
+   * ONLY SAFE WHEN BANDS ARE STACKED IN SLOT ORDER. Validated against this app's
+   * own surfaces: for palette-ADJACENT pairs the worst colour-vision separation
+   * is dE 9.1 light / 8.4 dark, which passes. For ARBITRARY pairs from these
+   * same eight hues it collapses — green vs orange measures dE 3.2, effectively
+   * identical to a protanope. So the expense column must stack in slot order,
+   * and buildCashFlow assigns slots by the category's declared sortOrder rather
+   * than by value. Sorting those bands by value would silently make this palette
+   * unreadable with no visible symptom; there is a test asserting it does not.
+   *
+   * Three light slots sit under 3:1 contrast on white (aqua 2.82, yellow 2.17,
+   * magenta 2.69). Direct labels on every band and the table view are the
+   * required relief, not optional polish.
+   */
   :root {
     color-scheme: light;
+    --chart-cat-1: #2a78d6;
+    --chart-cat-2: #eb6834;
+    --chart-cat-3: #1baf7a;
+    --chart-cat-4: #eda100;
+    --chart-cat-5: #e87ba4;
+    --chart-cat-6: #008300;
+    --chart-cat-7: #4a3aa7;
+    --chart-cat-8: #e34948;
+    --chart-cat-other: #898781;
   }
 
   /*
@@ -72,6 +104,15 @@
       --chart-grid: #2c2c2a;
       --chart-axis: #383835;
       --chart-muted: #898781;
+      --chart-cat-1: #3987e5;
+      --chart-cat-2: #d95926;
+      --chart-cat-3: #199e70;
+      --chart-cat-4: #c98500;
+      --chart-cat-5: #d55181;
+      --chart-cat-6: #008300;
+      --chart-cat-7: #9085e9;
+      --chart-cat-8: #e66767;
+      --chart-cat-other: #898781;
     }
   }
 
@@ -94,6 +135,15 @@
     --chart-grid: #2c2c2a;
     --chart-axis: #383835;
     --chart-muted: #898781;
+    --chart-cat-1: #3987e5;
+    --chart-cat-2: #d95926;
+    --chart-cat-3: #199e70;
+    --chart-cat-4: #c98500;
+    --chart-cat-5: #d55181;
+    --chart-cat-6: #008300;
+    --chart-cat-7: #9085e9;
+    --chart-cat-8: #e66767;
+    --chart-cat-other: #898781;
   }
 }
 
