@@ -1,92 +1,124 @@
-# DVIR — Driver Vehicle Inspection Reports
+# DVIR Fleet — Sample Demo
 
-A local-first PWA for a small fleet: **drivers** fill out their pre-trip and
-post-trip DVIRs on a phone, and **mechanics** work the repair tickets those
-reports open — resolve each defect, certify the fix, and hand the unit back.
-The classic three-signature paper flow, kept intact:
+**SAMPLE DEMO — FOR PRESENTATION PURPOSES ONLY.** A polished, fully clickable
+prototype of a fleet DVIR (Driver Vehicle Inspection Report) application for
+**Demo Transportation**, showing the complete
+*driver → DVIR → defect → work order → mechanic → repair → driver notified*
+workflow. All data is fictional and lives in the browser (localStorage) — there
+is no backend, no real authentication, and nothing leaves the device.
 
-```
-Driver files a DVIR
-  ├─ no defects  → report stored as Satisfactory. Done.            (signature 1)
-  └─ defects     → a repair ticket opens for the shop              (signature 1)
-Mechanic resolves EVERY defect (repaired / no repair needed),
-certifies the vehicle safe, ticket → completed                     (signature 2)
-Driver reviews the repairs before the next trip, ticket → closed   (signature 3)
-```
-
-## What's in the app
-
-- **Home** — fleet at a glance: in service / defects open / out of service,
-  repairs waiting on a driver's review signature, recent DVIRs.
-- **DVIRs** (driver side) — a three-step form: pick the unit (tractor +
-  optional trailer), walk the FMCSA §396.11-style checklist (everything
-  defaults to OK — a clean inspection is three taps via the
-  *"No defects — condition satisfactory"* shortcut), sign and submit.
-  Submitted reports are immutable, like the paper form; a mistake is corrected
-  by filing a new report.
-- **Tickets** (mechanic side) — the open queue sorts out-of-service units
-  first, then oldest. Each defect carries the driver's note and takes a
-  *Repaired* / *No repair needed* call with a work note. The mechanic can tag
-  the vehicle out of service while it's in the shop; certifying releases it.
-- **Vehicles** — tractors, straight trucks and trailers; archive rather than
-  delete, because old reports keep pointing at them.
-- **Settings** — driver/mechanic names (prefill the signature panels), theme,
-  JSON backup export/import, demo data, and a wipe.
-
-## What this app is NOT
-
-- **Not a compliance system.** The checklist mirrors the §396.11 item list and
-  the flow mirrors the regulation's signatures, but there is no retention
-  policy, no PDF output, no audit trail beyond the records themselves. Treat it
-  as a working tool / demo, not as your DOT records system.
-- **Not multi-device.** There is no server. Driver and mechanic share the same
-  browser's IndexedDB — one shared device (a shop tablet), or move data between
-  devices with **Settings → Export/Import backup**. That file is also your only
-  backup: browser storage can be evicted, and the app nags accordingly.
-
-## Design rules (load-bearing)
-
-- **Dates are `'YYYY-MM-DD'` strings**, never `Date` objects or epoch days.
-  Drivers cross timezones for a living; civil-date strings can't shift a day.
-  The date suite runs under three timezones (`npm run test:tz`). Epoch millis
-  appear only in audit fields and signature timestamps.
-- **`src/domain/` is pure** — no React, no Dexie, no DOM (enforced by eslint).
-  The checklist catalog, draft validation, and every ticket state transition
-  live there with their tests.
-- **Checklist items have stable slug ids** (`'brakes-service'`). Stored reports
-  and backups reference items by id; unknown ids from a future catalog render
-  as "Unknown item" instead of crashing.
-- **Ticket transitions throw on illegal moves** (certify with unresolved
-  defects, review an open ticket, edit a completed one). Repositories are
-  thin load → transition → put wrappers and catch nothing.
-- **Defects are embedded arrays** on their inspection/ticket rows — written
-  once at submit, edited as one unit on one screen. No join table.
-- **`dangerouslySetInnerHTML` is banned** (eslint): IndexedDB holds the
-  records in plaintext, so the XSS surface stays at zero, backed by a strict
-  CSP in `index.html`.
-- **The out-of-service flag is the queue priority.** There is deliberately no
-  separate priority enum.
-
-## Develop
+## 1. How to run
 
 ```bash
 npm install
-npm run dev        # vite dev server
-npm test           # vitest (domain + db + backup)
-npm run test:tz    # date suite under UTC, New York, Kiritimati
-npm run typecheck
-npm run lint
-npm run e2e        # builds, serves, drives Chromium through the whole flow
-npm run build:single && npm run check:single   # one-file build for CSP hosts
+npm run dev        # http://localhost:5173
 ```
 
-## Deploy
+Production build & preview:
 
-This repo deploys on **Vercel**: import it at [vercel.com/new](https://vercel.com/new),
-accept the detected Vite defaults (build `npm run build`, output `dist`) and
-deploy. `vercel.json` carries the SPA rewrite so deep links like `/tickets/…`
-resolve to the app instead of 404ing. Every push to `main` redeploys.
+```bash
+npm run build
+npm run preview    # http://localhost:4173
+```
 
-`npm run build:single` produces `dist-single/app.html`, a single
-self-contained file (hash routing, no service worker) for hosts where that's
-all you can paste.
+Optional automated click-through of the whole demo flow (uses Playwright):
+
+```bash
+node scripts/e2e-demo.mjs   # expects `npm run preview` running on :4173
+```
+
+## 2. Demo login
+
+- Pick a role card on the start screen.
+- **Name:** any demo name (defaults are pre-filled).
+- **Password:** `demo` — anything else shows the hint. This is demo-only
+  authentication; production sign-in belongs to AccessCore (see §6).
+
+## 3. Demo roles
+
+| Role | Default user | Theme | What they do |
+|---|---|---|---|
+| Driver | John Driver | Green | Walk-around DVIR, report defects with photos, messages, training |
+| Mechanic | Mike Mechanic | Blue | Review DVIRs, assign & complete work orders, training |
+| Manager (preview) | Sarah Manager | Violet | Fleet overview, out-of-service trucks, truck history |
+
+## 4. Main features demonstrated
+
+- 7-step walk-around inspection ordered as one loop around the truck
+  (odometer → lights → brakes → tires → coupling → safety → overall), with
+  large No Defects / Defective / N/A controls, required-item validation,
+  defect notes, priority and simulated photo upload.
+- Review & Submit with Save-as-Draft, success screen, and automatic work-order
+  creation when a defect is reported.
+- Mechanic dashboard with pending/in-progress/completed stats, filterable
+  inspection list, DVIR detail with defect photos, Reject / Assign to Me,
+  work order editing and a completion flow that notifies the driver.
+- Driver messages with unread badge and full repair record.
+- Truck history timeline (DVIR → defect → work order → repair → completed →
+  driver notified) plus maintenance history.
+- Truck status lifecycle: Ready → Needs Review → In Repair →
+  Ready for Release, plus Out of Service surfaced in red at the top of the
+  mechanic and manager dashboards.
+- Training hub with mock video player, auto-completion at 100%, progress
+  tracking, and Company Updates with "I have read this" acknowledgements.
+- Reset Demo (More menu) restores the original seed data so the
+  demonstration can be replayed.
+
+The exact scripted client demo: Driver login → New DVIR → mark **Tires
+Defective** → add sample tire photo → "Low tread on front driver side tire."
+→ Submit → log out → Mechanic login → open the pending DVIR → Assign to Me →
+fill work order → Complete & Submit → log out → Driver login → Messages shows
+**Vehicle Repair Completed** → open Truck History to see the full timeline.
+
+## 5. Project structure
+
+```
+src/
+  components/   Reusable UI (Button, Card, badges, Modal, ProgressBar,
+                PhotoUploader, Timeline, nav shell, cards)
+  config/       branding.ts — white-label config (company, app name, role
+                colors, module flags)
+  data/         Seed demo data, inspection step definitions, sample photos
+  pages/        Screens by area: driver/, mechanic/, manager/, shared/
+  services/     api.ts — future backend module & endpoint map
+  store/        DemoContext.tsx — all demo "backend" behavior
+  types/        Shared TypeScript models
+  utils/        Date formatting, ids
+```
+
+## 6. Replacing the mock services with real APIs
+
+All state changes go through `DemoContext`, whose actions are grouped by the
+future backend module that will own them (`src/services/api.ts`):
+
+| Store group | Module | Endpoint |
+|---|---|---|
+| `access` | AccessCore | `/api/v1/access` |
+| `inspect` | InspectFlow | `/api/v1/inspect` |
+| `repair` | RepairFlow | `/api/v1/repair` |
+| `notify` | NotifyCore | `/api/v1/notify` |
+| `training` | TrainingHub | `/api/v1/training` |
+| `policy` | PolicyCenter | `/api/v1/policy` |
+| trucks/events | FleetCore | `/api/v1/fleet` |
+| photos | AssetVault | `/api/v1/assets` |
+
+Screens only call these grouped actions, so going live means swapping each
+group's local implementation for a fetch/React-Query client against the
+matching endpoint — no screen changes. ReportCore and AdminCore
+(`/api/v1/report`, `/api/v1/admin`) are reserved for reporting and
+white-label administration.
+
+## 7. From demo to production
+
+- **Backend & database** for fleets, inspections, work orders, messages and
+  training records (the modules above), with multi-tenant company accounts.
+- **Real authentication/authorization** (SSO, per-role permissions, driver
+  PIN/mobile login) replacing the `demo` password.
+- **Real photo upload** with camera capture, storage and retention policies.
+- **Push/SMS/email notifications** replacing the simulated driver message.
+- **Compliance**: FMCSA DVIR record retention, signatures, audit trail,
+  time-zone-correct records.
+- **White-labeling** driven by `src/config/branding.ts` served per customer
+  (name, logo, colors, terminology, enabled modules).
+- Offline support for drivers in the field, reporting/analytics (ReportCore),
+  and admin tooling (AdminCore).

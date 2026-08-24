@@ -2,30 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
-    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon-180.png" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5"
-    />
-    <meta name="theme-color" content="#0f172a" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Driver vehicle inspection reports and mechanic repair tickets. Your data never leaves this device." />
-    <!--
-      Strict CSP. This app ships no third-party scripts and renders no user-supplied
-      HTML, so keeping the XSS surface at zero is load-bearing: IndexedDB is plaintext
-      to any script that runs on this origin.
-      'unsafe-inline' for style-src is required by Tailwind's runtime style injection.
-      frame-ancestors is deliberately absent: browsers ignore it in a <meta> tag
-      and log a console error. It has to come from a real response header, so it
-      belongs in the host's config rather than here.
-    -->
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
-    />
-    <title>DVIR</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>DVIR Fleet — Sample Demo</title>
   </head>
   <body>
     <div id="root"></div>
