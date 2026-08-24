@@ -82,18 +82,11 @@ npm run build:single && npm run check:single   # one-file build for CSP hosts
 
 ## Deploy
 
-`.github/workflows/pages.yml` deploys whatever branch it names to GitHub
-Pages. It currently deploys the expense-tracker branch; to put **this** app on
-the Pages site instead, change its trigger to this branch:
+This repo deploys on **Vercel**: import it at [vercel.com/new](https://vercel.com/new),
+accept the detected Vite defaults (build `npm run build`, output `dist`) and
+deploy. `vercel.json` carries the SPA rewrite so deep links like `/tickets/…`
+resolve to the app instead of 404ing. Every push to `main` redeploys.
 
-```yaml
-on:
-  push:
-    branches: [claude/dvir-mechanic-app-kk4d6h]
-```
-
-The workflow builds with `APP_BASE=/<repo>/` so the router, manifest and
-service worker all agree on the subpath, and copies `index.html` to `404.html`
-for SPA deep links. `npm run build:single` produces `dist-single/app.html`, a
-single self-contained file (hash routing, no service worker) for hosts where
-that's all you can paste.
+`npm run build:single` produces `dist-single/app.html`, a single
+self-contained file (hash routing, no service worker) for hosts where that's
+all you can paste.
