@@ -1,15 +1,9 @@
 import {
-  ChartCandlestick,
-  ChartPie,
-  Flag,
-  Landmark,
-  Ellipsis,
+  ClipboardList,
   LayoutDashboard,
-  ListPlus,
-  Repeat,
   Settings,
-  Target,
-  Upload,
+  Truck,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -18,7 +12,7 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
-  /** Routes that should light this entry up, for the overflow tab. */
+  /** Routes that should light this entry up beyond a prefix match. */
   activeFor?: string[];
 }
 
@@ -26,54 +20,32 @@ export interface NavItem {
  * The mobile bottom bar, and it is capped at FIVE.
  *
  * The bar is a flex row of equal-width items with 10px labels; a sixth entry
- * starts truncating words and an eighth is unreadable. Everything past five
- * lives behind "More", which is a plain list page rather than a cramped menu.
+ * starts truncating words. Five is exactly what this app needs: the two roles
+ * (DVIRs = driver, Tickets = shop) plus home, fleet and settings.
  */
 export const PRIMARY_NAV: NavItem[] = [
   { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
-  { to: '/transactions', label: 'Activity', icon: ListPlus },
-  { to: '/reports', label: 'Reports', icon: ChartPie },
-  { to: '/budgets', label: 'Budgets', icon: Target },
-  {
-    to: '/more',
-    label: 'More',
-    icon: Ellipsis,
-    activeFor: ['/accounts', '/goals', '/investments', '/recurring', '/import', '/settings'],
-  },
+  { to: '/dvirs', label: 'DVIRs', icon: ClipboardList, activeFor: ['/dvirs'] },
+  { to: '/tickets', label: 'Tickets', icon: Wrench, activeFor: ['/tickets'] },
+  { to: '/vehicles', label: 'Vehicles', icon: Truck },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-/** The desktop sidebar has no slot limit, so it shows everything, grouped. */
+/** The desktop sidebar has no slot limit, so it shows everything, grouped by role. */
 export const SIDEBAR_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'Overview',
-    items: [
-      { to: '/', label: 'Home', icon: LayoutDashboard, end: true },
-      { to: '/reports', label: 'Reports', icon: ChartPie },
-    ],
+    items: [{ to: '/', label: 'Home', icon: LayoutDashboard, end: true }],
   },
   {
-    title: 'Money',
-    items: [
-      { to: '/transactions', label: 'Activity', icon: ListPlus },
-      { to: '/accounts', label: 'Accounts', icon: Landmark },
-      { to: '/budgets', label: 'Budgets', icon: Target },
-      { to: '/goals', label: 'Goals', icon: Flag },
-      { to: '/investments', label: 'Investments', icon: ChartCandlestick },
-      { to: '/recurring', label: 'Recurring', icon: Repeat },
-    ],
+    title: 'Driver',
+    items: [{ to: '/dvirs', label: 'DVIRs', icon: ClipboardList }],
   },
   {
-    title: 'Tools',
-    items: [{ to: '/import', label: 'Import', icon: Upload }],
+    title: 'Shop',
+    items: [
+      { to: '/tickets', label: 'Tickets', icon: Wrench },
+      { to: '/vehicles', label: 'Vehicles', icon: Truck },
+    ],
   },
-];
-
-/** Everything the "More" page lists. */
-export const MORE_ITEMS: NavItem[] = [
-  { to: '/accounts', label: 'Accounts', icon: Landmark },
-  { to: '/goals', label: 'Goals', icon: Flag },
-  { to: '/investments', label: 'Investments', icon: ChartCandlestick },
-  { to: '/recurring', label: 'Recurring', icon: Repeat },
-  { to: '/import', label: 'Import', icon: Upload },
-  { to: '/settings', label: 'Settings', icon: Settings },
 ];

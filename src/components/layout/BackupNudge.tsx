@@ -15,14 +15,15 @@ import { db } from '@/db/db';
 export function BackupNudge() {
   const state = useLiveQuery(async () => {
     const settings = await settingsRepo.get();
-    const txnCount = await db.transactions.count();
-    return { settings, txnCount };
+    const inspectionCount = await db.inspections.count();
+    return { settings, inspectionCount };
   }, []);
 
-  if (!state || state.txnCount === 0) return null;
+  if (!state || state.inspectionCount === 0) return null;
 
   const days = settingsRepo.daysSinceExport(state.settings);
-  const overdue = days === null ? state.txnCount >= 25 : days >= state.settings.exportReminderDays;
+  const overdue =
+    days === null ? state.inspectionCount >= 10 : days >= state.settings.exportReminderDays;
   if (!overdue) return null;
 
   return (

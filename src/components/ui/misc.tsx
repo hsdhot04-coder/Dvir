@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { formatMoney } from '@/domain/money';
-import type { Minor } from '@/domain/types';
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -62,32 +60,6 @@ export function Badge({
       )}
     >
       {children}
-    </span>
-  );
-}
-
-/** Signed money, coloured by direction. */
-export function Amount({
-  minor,
-  currency = 'USD',
-  className,
-  showSign = true,
-}: {
-  minor: Minor;
-  currency?: string;
-  className?: string;
-  showSign?: boolean;
-}) {
-  const isIncome = minor > 0;
-  return (
-    <span
-      className={cn(
-        'tnum font-medium',
-        isIncome ? 'text-[var(--color-income)]' : 'text-[var(--color-ink)]',
-        className,
-      )}
-    >
-      {formatMoney(minor, { currency, signDisplay: showSign ? 'auto' : 'never' })}
     </span>
   );
 }

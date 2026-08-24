@@ -1,4 +1,4 @@
-import { db as defaultDb, type ExpenseDb } from '../db';
+import { db as defaultDb, type DvirDb } from '../db';
 import type { Settings } from '@/domain/types';
 import { buildDefaultSettings } from '../seed';
 import { now } from '@/lib/id';
@@ -12,14 +12,14 @@ import { now } from '@/lib/id';
  * write here throws ReadOnlyError and takes the whole screen down. Persisting
  * the defaults is ensureSeeded's job.
  */
-export async function get(database: ExpenseDb = defaultDb): Promise<Settings> {
+export async function get(database: DvirDb = defaultDb): Promise<Settings> {
   const existing = await database.settings.get('singleton');
   return existing ?? buildDefaultSettings();
 }
 
 export async function update(
   changes: Partial<Omit<Settings, 'id'>>,
-  database: ExpenseDb = defaultDb,
+  database: DvirDb = defaultDb,
 ): Promise<Settings> {
   const current = await get(database);
   const next: Settings = { ...current, ...changes, id: 'singleton', updatedAt: now() };
@@ -27,7 +27,7 @@ export async function update(
   return next;
 }
 
-export async function markExported(database: ExpenseDb = defaultDb): Promise<void> {
+export async function markExported(database: DvirDb = defaultDb): Promise<void> {
   await update({ lastExportAt: now() }, database);
 }
 

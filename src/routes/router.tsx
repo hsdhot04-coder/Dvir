@@ -3,17 +3,14 @@ import { createBrowserRouter, createHashRouter } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 
 // Route modules are lazy so the heavier screens stay off the entry chunk —
-// cold start lands on the dashboard, not on the import wizard or the Sankey.
-const Dashboard = lazy(() => import('./dashboard/DashboardPage'));
-const Transactions = lazy(() => import('./transactions/TransactionsPage'));
-const Budgets = lazy(() => import('./budgets/BudgetsPage'));
-const Recurring = lazy(() => import('./recurring/RecurringPage'));
-const Import = lazy(() => import('./import/ImportPage'));
-const Reports = lazy(() => import('./reports/ReportsPage'));
-const More = lazy(() => import('./more/MorePage'));
-const Accounts = lazy(() => import('./accounts/AccountsPage'));
-const Goals = lazy(() => import('./goals/GoalsPage'));
-const Investments = lazy(() => import('./investments/InvestmentsPage'));
+// cold start lands on the dashboard, not on the full checklist form.
+const Home = lazy(() => import('./home/HomePage'));
+const DvirList = lazy(() => import('./dvirs/DvirListPage'));
+const NewDvir = lazy(() => import('./dvirs/NewDvirPage'));
+const DvirDetail = lazy(() => import('./dvirs/DvirDetailPage'));
+const Tickets = lazy(() => import('./tickets/TicketsPage'));
+const TicketDetail = lazy(() => import('./tickets/TicketDetailPage'));
+const Vehicles = lazy(() => import('./vehicles/VehiclesPage'));
 const SettingsPage = lazy(() => import('./settings/SettingsPage'));
 
 /*
@@ -21,7 +18,7 @@ const SettingsPage = lazy(() => import('./settings/SettingsPage'));
  *
  * A browser router needs the host to rewrite unknown paths back to index.html.
  * The single-file build is one page pasted at a URL nobody controls the routing
- * of, so there is nothing to do the rewriting and /reports would simply 404.
+ * of, so there is nothing to do the rewriting and /tickets would simply 404.
  * Hash routes cost a `#` in the URL and need no server cooperation at all.
  */
 const create = import.meta.env.VITE_HASH_ROUTER === '1' ? createHashRouter : createBrowserRouter;
@@ -37,18 +34,15 @@ export const router = create(
       path: '/',
       element: <AppShell />,
       children: [
-        { index: true, element: <Dashboard /> },
-        { path: 'transactions', element: <Transactions /> },
-        { path: 'budgets', element: <Budgets /> },
-        { path: 'recurring', element: <Recurring /> },
-        { path: 'import', element: <Import /> },
-        { path: 'reports', element: <Reports /> },
-        { path: 'more', element: <More /> },
-        { path: 'accounts', element: <Accounts /> },
-        { path: 'goals', element: <Goals /> },
-        { path: 'investments', element: <Investments /> },
+        { index: true, element: <Home /> },
+        { path: 'dvirs', element: <DvirList /> },
+        { path: 'dvirs/new', element: <NewDvir /> },
+        { path: 'dvirs/:id', element: <DvirDetail /> },
+        { path: 'tickets', element: <Tickets /> },
+        { path: 'tickets/:id', element: <TicketDetail /> },
+        { path: 'vehicles', element: <Vehicles /> },
         { path: 'settings', element: <SettingsPage /> },
-        { path: '*', element: <Dashboard /> },
+        { path: '*', element: <Home /> },
       ],
     },
   ],

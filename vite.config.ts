@@ -24,9 +24,10 @@ export default defineConfig({
       injectRegister: null,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon-180.png'],
       manifest: {
-        name: 'Expense Tracker',
-        short_name: 'Expenses',
-        description: 'Local-first expense tracking, bank import, subscriptions and budgets.',
+        name: 'DVIR — Driver Vehicle Inspection Reports',
+        short_name: 'DVIR',
+        description:
+          'Driver vehicle inspection reports and mechanic repair tickets, stored on this device.',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         display: 'standalone',
@@ -69,7 +70,7 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      include: ['src/domain/**', 'src/providers/**', 'src/import/**'],
+      include: ['src/domain/**'],
     },
   },
 });

@@ -1,15 +1,14 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense } from 'react';
 import { Plus, Settings } from 'lucide-react';
 import { PRIMARY_NAV, SIDEBAR_SECTIONS, type NavItem } from './navigation';
 import { cn } from '@/lib/cn';
 import { Toaster } from '@/components/ui/Toaster';
-import { useUiStore } from '@/stores/uiStore';
 import { UpdatePrompt } from './UpdatePrompt';
 import { BackupNudge } from './BackupNudge';
 
 export function AppShell() {
-  const setQuickAddOpen = useUiStore((s) => s.setQuickAddOpen);
+  const navigate = useNavigate();
   const location = useLocation();
 
   const isActive = (item: NavItem): boolean =>
@@ -21,7 +20,7 @@ export function AppShell() {
       <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col overflow-y-auto border-r border-[var(--color-line)] bg-[var(--color-surface)] p-4 lg:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={28} height={28} className="rounded-lg" />
-          <span className="text-sm font-semibold">Expenses</span>
+          <span className="text-sm font-semibold">DVIR</span>
         </div>
 
         <nav className="flex flex-col gap-4">
@@ -88,19 +87,22 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Floating add button — the primary action on every screen. */}
-      <button
-        type="button"
-        onClick={() => setQuickAddOpen(true)}
-        aria-label="Add expense"
-        className={cn(
-          'fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full',
-          'bg-[var(--color-brand)] text-white shadow-lg active:scale-95 transition-transform',
-          'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-8',
-        )}
-      >
-        <Plus size={26} aria-hidden />
-      </button>
+      {/* Floating action button — a new DVIR is the primary action on every
+          screen except the New DVIR form itself, where it would cover Submit. */}
+      {!location.pathname.startsWith('/dvirs/new') && (
+        <button
+          type="button"
+          onClick={() => navigate('/dvirs/new')}
+          aria-label="New DVIR"
+          className={cn(
+            'fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full',
+            'bg-[var(--color-brand)] text-white shadow-lg active:scale-95 transition-transform',
+            'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-8',
+          )}
+        >
+          <Plus size={26} aria-hidden />
+        </button>
+      )}
 
       {/* Mobile bottom nav */}
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--color-line)] bg-[var(--color-surface)]/95 backdrop-blur safe-bottom lg:hidden">

@@ -1,6 +1,6 @@
 export type Theme = 'system' | 'light' | 'dark';
 
-const KEY = 'expense-tracker.theme';
+const KEY = 'dvir.theme';
 
 /**
  * Applied synchronously before React mounts so there is no light-mode flash on

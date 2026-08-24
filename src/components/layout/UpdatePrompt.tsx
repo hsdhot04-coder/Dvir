@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
  *
  * Registration type is 'prompt' rather than 'autoUpdate' on purpose: silently
  * swapping the app out from under someone who is mid-way through entering a
- * transaction is user-hostile, and a reload at the wrong moment loses the form.
+ * inspection is user-hostile, and a reload at the wrong moment loses the form.
  */
 export function UpdatePrompt() {
   const {

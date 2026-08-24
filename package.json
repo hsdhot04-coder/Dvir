@@ -1,9 +1,9 @@
 {
-  "name": "expense-tracker",
+  "name": "dvir",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Local-first personal expense tracker PWA with CSV/OFX bank import, subscription detection, and budgets.",
+  "description": "Local-first DVIR PWA: drivers file vehicle inspection reports, mechanics work the repair tickets and certify the fixes.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -19,11 +19,9 @@
     "check:single": "node scripts/check-single-file.mjs"
   },
   "dependencies": {
-    "date-fns": "^4.1.0",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",
     "lucide-react": "^0.469.0",
-    "papaparse": "^5.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.1.1",
@@ -35,7 +33,6 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
-    "@types/papaparse": "^5.3.15",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",

@@ -31,7 +31,7 @@ export default tseslint.config(
         {
           selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
           message:
-            'dangerouslySetInnerHTML is banned: IndexedDB holds plaintext financial data, so any XSS reads everything.',
+            'dangerouslySetInnerHTML is banned: IndexedDB holds the fleet’s inspection records in plaintext, so any XSS reads everything.',
         },
       ],
     },
