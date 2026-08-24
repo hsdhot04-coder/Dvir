@@ -15,6 +15,7 @@ import type { Role } from '../types';
 import { branding, roleTheme } from '../config/branding';
 import { useDemo } from '../store/DemoContext';
 import { DemoChip } from './ui';
+import { Footer } from './Footer';
 
 interface NavItem {
   to: string;
@@ -129,7 +130,10 @@ export function AppShell({ role, children }: { role: Role; children: ReactNode }
         </aside>
 
         {/* Content */}
-        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 md:pb-10">{children}</main>
+        <main className="min-w-0 flex-1 px-4 pb-28 pt-4 md:pb-10">
+          {children}
+          <Footer />
+        </main>
       </div>
 
       {/* Mobile bottom navigation */}

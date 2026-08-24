@@ -17,6 +17,7 @@ import { TrainingDetail, TrainingPage } from './pages/shared/Training';
 import { UpdateDetail, UpdatesPage } from './pages/shared/Updates';
 import { TruckHistoryPage } from './pages/shared/TruckHistory';
 import { MorePage } from './pages/shared/More';
+import { ChangelogPage } from './pages/shared/Changelog';
 
 function RequireRole({ role }: { role: Role }) {
   const { state } = useDemo();
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="/driver/messages" element={<DriverMessages />} />
             <Route path="/driver/messages/:id" element={<DriverMessageDetail />} />
             <Route path="/driver/more" element={<MorePage role="driver" />} />
+            <Route path="/driver/changelog" element={<ChangelogPage role="driver" />} />
             <Route path="/driver/updates" element={<UpdatesPage role="driver" />} />
             <Route path="/driver/updates/:id" element={<UpdateDetail role="driver" />} />
             <Route path="/driver/truck/:id" element={<TruckHistoryPage role="driver" />} />
@@ -58,6 +60,7 @@ export default function App() {
             <Route path="/mechanic/training" element={<TrainingPage role="mechanic" />} />
             <Route path="/mechanic/training/:id" element={<TrainingDetail role="mechanic" />} />
             <Route path="/mechanic/more" element={<MorePage role="mechanic" />} />
+            <Route path="/mechanic/changelog" element={<ChangelogPage role="mechanic" />} />
             <Route path="/mechanic/updates" element={<UpdatesPage role="mechanic" />} />
             <Route path="/mechanic/updates/:id" element={<UpdateDetail role="mechanic" />} />
             <Route path="/mechanic/truck/:id" element={<TruckHistoryPage role="mechanic" />} />
@@ -66,6 +69,7 @@ export default function App() {
           <Route element={<RequireRole role="manager" />}>
             <Route path="/manager" element={<ManagerDashboard />} />
             <Route path="/manager/more" element={<MorePage role="manager" />} />
+            <Route path="/manager/changelog" element={<ChangelogPage role="manager" />} />
             <Route path="/manager/truck/:id" element={<TruckHistoryPage role="manager" />} />
           </Route>
 

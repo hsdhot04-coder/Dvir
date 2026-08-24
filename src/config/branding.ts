@@ -10,6 +10,9 @@ export const branding = {
   appName: 'DVIR Fleet',
   tagline: 'Vehicle Inspection & Maintenance',
   demoLabel: 'SAMPLE DEMO',
+  version: '0.2.0',
+  /** Attribution shown in the app footer. Swap per white-label deployment. */
+  poweredBy: { label: 'HYEB.DE', url: 'https://hyeb.de' },
   roles: {
     driver: {
       label: 'Driver',

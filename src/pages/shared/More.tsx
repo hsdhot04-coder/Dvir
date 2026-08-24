@@ -4,6 +4,7 @@ import {
   BarChart3,
   ChevronRight,
   History,
+  Sparkles,
   LogOut,
   Megaphone,
   RotateCcw,
@@ -25,6 +26,11 @@ export function MorePage({ role }: { role: Role }) {
       label: 'Company Updates',
       icon: Megaphone,
       onClick: () => navigate(`/${role}/updates`),
+    },
+    {
+      label: "What's New",
+      icon: Sparkles,
+      onClick: () => navigate(`/${role}/changelog`),
     },
     {
       label: 'Truck History (Unit #123)',
@@ -91,7 +97,7 @@ export function MorePage({ role }: { role: Role }) {
       </div>
 
       <p className="mt-6 text-center text-xs text-slate-400">
-        {branding.appName} · {branding.demoLabel} · v0.1
+        {branding.appName} · {branding.demoLabel} · v{branding.version}
       </p>
 
       <Modal open={confirmReset} onClose={() => setConfirmReset(false)} title="Reset demo data?">

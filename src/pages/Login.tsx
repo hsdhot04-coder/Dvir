@@ -6,6 +6,7 @@ import { branding, roleTheme } from '../config/branding';
 import { DEMO_PASSWORD } from '../services/api';
 import { useDemo } from '../store/DemoContext';
 import { Button, Card } from '../components/ui';
+import { Footer } from '../components/Footer';
 
 const defaultNames: Record<Role, string> = {
   driver: 'John Driver',
@@ -163,6 +164,7 @@ export function LoginPage() {
         <p className="mt-8 flex items-center justify-center gap-1.5 text-center text-xs text-slate-400">
           <ShieldAlert size={14} /> Demo mode — not for production use. All data is fictional.
         </p>
+        <Footer />
       </main>
     </div>
   );
