@@ -1,7 +1,8 @@
 /**
- * Builds the app, serves the build, generates a fixture, and drives the real UI
- * in Chromium. Exists because unit tests cannot tell you that the dashboard
- * renders a total with nothing underneath it — only a browser can.
+ * Builds the app, serves the build, and drives the real UI in Chromium.
+ * Exists because unit tests cannot tell you that submitting a DVIR on the
+ * driver tab actually lands as a ticket on the mechanic tab — only a browser
+ * exercising the live IndexedDB can.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -42,13 +43,6 @@ function run(cmd, args, opts = {}) {
 console.log('› building');
 run('npm', ['run', 'build']);
 
-console.log('› generating fixture');
-const gen = spawnSync('npx', ['vite-node', 'e2e/fixture.ts'], { encoding: 'utf8' });
-if (gen.status !== 0) {
-  console.error(gen.stderr);
-  process.exit(1);
-}
-
 console.log('› serving');
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
   stdio: 'ignore',
@@ -70,7 +64,6 @@ const smoke = spawnSync('node', ['e2e/smoke.mjs'], {
   stdio: 'inherit',
   env: {
     ...process.env,
-    FIXTURE_CSV: gen.stdout,
     ...(chromium ? { CHROMIUM_PATH: chromium } : {}),
   },
 });

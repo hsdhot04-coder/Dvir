@@ -32,19 +32,19 @@ const check = (name, ok, detail = '') => {
 
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200);
-check('app boots from a subpath', (await page.locator('body').innerText()).includes('Nothing tracked yet'));
+check('app boots from a subpath', (await page.locator('body').innerText()).includes('Fleet'));
 
 // Every internal link has to carry the base, or tapping one leaves the app.
-await page.getByRole('link', { name: 'Reports' }).first().click();
+await page.getByRole('link', { name: 'Tickets' }).first().click();
 await page.waitForTimeout(1200);
-check('navigation stays inside the base path', page.url().startsWith(`${BASE}/reports`), page.url());
-const reportsText = await page.locator('body').innerText();
-check('the route actually rendered', /Reports/i.test(reportsText), reportsText.replace(/\n+/g, ' ').slice(0, 120));
+check('navigation stays inside the base path', page.url().startsWith(`${BASE}/tickets`), page.url());
+const ticketsText = await page.locator('body').innerText();
+check('the route actually rendered', /Repair tickets/i.test(ticketsText), ticketsText.replace(/\n+/g, ' ').slice(0, 120));
 
 // A deep link is what a shared URL or a re-opened home-screen icon looks like.
-await page.goto(`${BASE}/accounts`, { waitUntil: 'networkidle' });
+await page.goto(`${BASE}/vehicles`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200);
-check('a deep link renders its page', (await page.locator('body').innerText()).includes('Net worth'));
+check('a deep link renders its page', (await page.locator('body').innerText()).includes('Tractors, trucks and trailers'));
 
 const manifest = await page.evaluate(async () => {
   const href = document.querySelector('link[rel=manifest]')?.getAttribute('href');

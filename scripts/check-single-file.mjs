@@ -8,7 +8,8 @@
  * page here.
  */
 import { chromium } from 'playwright';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 const fragment = readFileSync(process.argv[2] ?? 'dist-single/app.html', 'utf8');
 
@@ -22,10 +23,28 @@ writeFileSync(
   `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<title>Expenses</title></head><body>${fragment}</body></html>`,
+    `<title>DVIR</title></head><body>${fragment}</body></html>`,
 );
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+/** Same lookup as e2e/run.mjs, so this script also works standalone. */
+function findChromium() {
+  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
+  const root = process.env.PLAYWRIGHT_BROWSERS_PATH;
+  if (!root || !existsSync(root)) return undefined;
+  for (const entry of readdirSync(root)) {
+    if (!entry.startsWith('chromium')) continue;
+    for (const candidate of [
+      join(root, entry, 'chrome-linux', 'chrome'),
+      join(root, entry, 'chrome-linux', 'headless_shell'),
+    ]) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
+const executablePath = findChromium();
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 
@@ -43,53 +62,38 @@ const check = (name, ok, detail = '') => {
 await page.goto(`file://${process.cwd()}/dist-single/hosted.html`, { waitUntil: 'load' });
 await page.waitForTimeout(2500);
 
-check('boots under a strict CSP', (await page.locator('body').innerText()).includes('Nothing tracked yet'));
+check('boots under a strict CSP', (await page.locator('body').innerText()).includes('Fleet'));
 
 // Hash routes: the whole reason this build does not use path routing.
-await page.getByRole('link', { name: 'Reports' }).first().click();
+await page.getByRole('link', { name: 'Tickets' }).first().click();
 await page.waitForTimeout(1200);
-check('routes without a server', page.url().includes('#/reports'), page.url());
+check('routes without a server', page.url().includes('#/tickets'), page.url());
 
-await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/accounts`, { waitUntil: 'load' });
+await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/vehicles`, { waitUntil: 'load' });
 await page.waitForTimeout(2000);
-check('a deep hash link opens its page', (await page.locator('body').innerText()).includes('Net worth'));
+check(
+  'a deep hash link opens its page',
+  (await page.locator('body').innerText()).includes('Tractors, trucks and trailers'),
+);
 
 // Writing is the whole app. IndexedDB has to work on this origin or nothing does.
-await page.getByRole('button', { name: 'Add expense' }).click();
-await page.waitForTimeout(600);
-await page.getByLabel('Amount').fill('18.75');
-await page.getByLabel('Where').fill('Trader Joes');
-await page.getByRole('button', { name: 'Save', exact: true }).click();
-await page.waitForTimeout(1200);
+await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/dvirs/new`, { waitUntil: 'load' });
+await page.waitForTimeout(2000);
+await page.getByLabel('Vehicle').selectOption({ index: 1 });
+await page.getByRole('button', { name: /No defects — condition satisfactory/ }).click();
+await page.waitForTimeout(500);
+await page.getByLabel(/Sign with your full name/).fill('Dana Driver');
+await page.getByRole('button', { name: 'Sign & submit DVIR' }).click();
+await page.waitForTimeout(1500);
 
-await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/transactions`, { waitUntil: 'load' });
+await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/dvirs`, { waitUntil: 'load' });
 await page.waitForTimeout(2000);
 const listed = await page.locator('body').innerText();
-check('an entry saves and survives a reload', listed.includes('Trader Joes') && listed.includes('-$18.75'),
-  listed.replace(/\n+/g, ' ').slice(0, 120));
-
-await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/settings`, { waitUntil: 'load' });
-await page.waitForTimeout(1500);
-await page.getByRole('button', { name: /sample data/i }).click();
-await page.waitForTimeout(9000);
-
-await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/reports`, { waitUntil: 'load' });
-await page.waitForTimeout(2500);
-check('reports renders real numbers', /Total income/i.test(await page.locator('body').innerText()));
-
-await page.setViewportSize({ width: 1280, height: 900 });
-await page.waitForTimeout(1200);
-const svgTitle = page.locator('svg[role=img] title', { hasText: 'Cash flow:' });
-check('the sankey draws', (await svgTitle.count()) > 0);
-const fill = await page.locator('path.sankey-ribbon').first().evaluate((el) => getComputedStyle(el).fill);
-check('the palette resolves', fill !== 'rgb(0, 0, 0)' && fill !== 'none', fill);
-await page.screenshot({ path: 'dist-single/shot-reports.png', fullPage: false });
-
-await page.setViewportSize({ width: 390, height: 844 });
-await page.goto(`file://${process.cwd()}/dist-single/hosted.html#/accounts`, { waitUntil: 'load' });
-await page.waitForTimeout(2500);
-check('net worth renders', (await page.locator('body').innerText()).includes('in assets'));
-await page.screenshot({ path: 'dist-single/shot-accounts.png', fullPage: true });
+check(
+  'a DVIR saves and survives a reload',
+  listed.includes('Satisfactory') && listed.includes('Tractor 101'),
+  listed.replace(/\n+/g, ' ').slice(0, 120),
+);
 
 const real = problems.filter((p) => !/favicon/i.test(p));
 check('nothing was blocked or threw', real.length === 0, real.slice(0, 4).join(' | '));
