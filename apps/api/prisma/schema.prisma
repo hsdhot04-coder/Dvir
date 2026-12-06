@@ -1,0 +1,526 @@
+// DVIR Fleet — production schema.
+// Every tenant-owned table carries companyId and is indexed on it; tenant
+// isolation is enforced in the service layer on top of these relations.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- Companies
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+model Company {
+  id             String        @id @default(uuid())
+  name           String
+  legalName      String?
+  logoUrl        String?
+  primaryColor   String        @default("#16a34a")
+  secondaryColor String        @default("#2563eb")
+  timezone       String        @default("UTC")
+  address        String?
+  phone          String?
+  email          String?
+  status         CompanyStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  users         User[]
+  trucks        Truck[]
+  dvirs         Dvir[]
+  defects       Defect[]
+  workOrders    WorkOrder[]
+  notifications Notification[]
+  files         FileObject[]
+  auditLogs     AuditLog[]
+  featureFlags  FeatureFlag[]
+  settings      CompanySetting[]
+  assignments   DriverTruckAssignment[]
+
+  @@index([status])
+  @@map("companies")
+}
+
+model CompanySetting {
+  id        String   @id @default(uuid())
+  companyId String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, key])
+  @@map("company_settings")
+}
+
+// ------------------------------------------------------------ Users & roles
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DEACTIVATED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  companyId    String?
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  status       UserStatus @default(ACTIVE)
+  isSuperAdmin Boolean    @default(false)
+
+  lastLoginAt        DateTime?
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  passwordResetToken String?   @unique
+  passwordResetSentAt DateTime?
+  activationToken    String?   @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company       Company?       @relation(fields: [companyId], references: [id])
+  roles         UserRole[]
+  sessions      Session[]
+  dvirs         Dvir[]         @relation("DvirDriver")
+  assignments   DriverTruckAssignment[]
+  workOrders    WorkOrder[]    @relation("WorkOrderMechanic")
+  createdOrders WorkOrder[]    @relation("WorkOrderCreator")
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@index([companyId])
+  @@index([companyId, status])
+  @@map("users")
+}
+
+model Role {
+  id          String  @id @default(uuid())
+  key         String  @unique // DRIVER, MECHANIC, COMPANY_MANAGER, SUPER_ADMIN
+  name        String
+  description String?
+  isSystem    Boolean @default(true)
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(uuid())
+  key         String  @unique // e.g. "dvir.submit"
+  description String?
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId String
+  roleId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String
+  refreshTokenHash String   @unique
+  userAgent        String?
+  ip               String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// -------------------------------------------------------------------- Fleet
+
+enum TruckStatus {
+  IN_SERVICE
+  NEEDS_REVIEW
+  IN_REPAIR
+  WAITING_FOR_PARTS
+  OUT_OF_SERVICE
+  READY_FOR_RELEASE
+}
+
+model Truck {
+  id           String      @id @default(uuid())
+  companyId    String
+  unitNumber   String
+  vin          String?
+  make         String?
+  model        String?
+  year         Int?
+  licensePlate String?
+  odometer     Int         @default(0)
+  status       TruckStatus @default(IN_SERVICE)
+  statusReason String?
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  company     Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assignments DriverTruckAssignment[]
+  dvirs       Dvir[]
+  defects     Defect[]
+  workOrders  WorkOrder[]
+  events      TruckEvent[]
+
+  @@unique([companyId, unitNumber])
+  @@index([companyId])
+  @@index([companyId, status])
+  @@index([companyId, isActive])
+  @@map("trucks")
+}
+
+model DriverTruckAssignment {
+  id         String    @id @default(uuid())
+  companyId  String
+  truckId    String
+  driverId   String
+  assignedAt DateTime  @default(now())
+  unassignedAt DateTime?
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck   Truck   @relation(fields: [truckId], references: [id], onDelete: Cascade)
+  driver  User    @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([truckId])
+  @@index([driverId])
+  @@map("driver_truck_assignments")
+}
+
+model TruckEvent {
+  id        String   @id @default(uuid())
+  companyId String
+  truckId   String
+  type      String // DVIR_SUBMITTED, DEFECT_REPORTED, WORK_ORDER_CREATED, ...
+  message   String
+  actorId   String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  truck Truck @relation(fields: [truckId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([truckId, createdAt])
+  @@map("truck_events")
+}
+
+// -------------------------------------------------------------------- DVIR
+
+enum DvirStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  DEFECT_REPORTED
+  IN_REPAIR
+  COMPLETED
+  RELEASED
+  VOIDED
+}
+
+enum DvirOverallStatus {
+  SATISFACTORY
+  UNSATISFACTORY
+  OUT_OF_SERVICE
+}
+
+enum InspectionResult {
+  PASS
+  DEFECTIVE
+  NA
+}
+
+model Dvir {
+  id            String            @id @default(uuid())
+  companyId     String
+  dvirNumber    String
+  truckId       String
+  driverId      String
+  odometer      Int
+  overallStatus DvirOverallStatus @default(SATISFACTORY)
+  status        DvirStatus        @default(DRAFT)
+  notes         String?
+  submittedAt   DateTime?
+  lockedAt      DateTime?
+  voidedAt      DateTime?
+  voidReason    String?
+  // Client-supplied key that makes offline submission retry-safe.
+  idempotencyKey String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck   Truck       @relation(fields: [truckId], references: [id])
+  driver  User        @relation("DvirDriver", fields: [driverId], references: [id])
+  items   DvirItem[]
+  defects Defect[]
+  workOrders WorkOrder[]
+
+  @@unique([companyId, dvirNumber])
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId])
+  @@index([companyId, status])
+  @@index([truckId])
+  @@index([driverId])
+  @@index([createdAt])
+  @@map("dvirs")
+}
+
+model DvirItem {
+  id       String           @id @default(uuid())
+  dvirId   String
+  key      String // odometer, lights, brakes, tires, coupling, safety, overall
+  label    String
+  result   InspectionResult
+  notes    String?
+  position Int              @default(0)
+
+  dvir  Dvir         @relation(fields: [dvirId], references: [id], onDelete: Cascade)
+  files FileObject[]
+
+  @@index([dvirId])
+  @@map("dvir_items")
+}
+
+// ------------------------------------------------------------------ Defects
+
+enum DefectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DefectStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_PARTS
+  COMPLETED
+  VERIFIED
+  CLOSED
+}
+
+model Defect {
+  id          String         @id @default(uuid())
+  companyId   String
+  dvirId      String?
+  truckId     String
+  itemKey     String
+  title       String
+  description String
+  priority    DefectPriority @default(MEDIUM)
+  status      DefectStatus   @default(OPEN)
+  reportedById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dvir       Dvir?       @relation(fields: [dvirId], references: [id])
+  truck      Truck       @relation(fields: [truckId], references: [id])
+  workOrders WorkOrder[]
+
+  @@index([companyId])
+  @@index([companyId, status])
+  @@index([truckId])
+  @@index([dvirId])
+  @@map("defects")
+}
+
+// -------------------------------------------------------------- Work orders
+
+enum WorkOrderStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING_FOR_PARTS
+  WAITING_FOR_APPROVAL
+  COMPLETED
+  CLOSED
+  CANCELLED
+}
+
+model WorkOrder {
+  id              String          @id @default(uuid())
+  companyId       String
+  workOrderNumber String
+  truckId         String
+  dvirId          String?
+  defectId        String?
+  assignedMechanicId String?
+  createdById     String?
+  priority        DefectPriority  @default(MEDIUM)
+  status          WorkOrderStatus @default(OPEN)
+  description     String
+  repairNotes     String?
+  laborHours      Decimal?        @db.Decimal(6, 2)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  completedAt     DateTime?
+  approvedAt      DateTime?
+  approvedById    String?
+
+  company  Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  truck    Truck           @relation(fields: [truckId], references: [id])
+  dvir     Dvir?           @relation(fields: [dvirId], references: [id])
+  defect   Defect?         @relation(fields: [defectId], references: [id])
+  mechanic User?           @relation("WorkOrderMechanic", fields: [assignedMechanicId], references: [id])
+  creator  User?           @relation("WorkOrderCreator", fields: [createdById], references: [id])
+  parts    WorkOrderPart[]
+  files    FileObject[]
+
+  @@unique([companyId, workOrderNumber])
+  @@index([companyId])
+  @@index([companyId, status])
+  @@index([truckId])
+  @@index([assignedMechanicId])
+  @@index([createdAt])
+  @@map("work_orders")
+}
+
+model WorkOrderPart {
+  id          String   @id @default(uuid())
+  workOrderId String
+  name        String
+  partNumber  String?
+  quantity    Int      @default(1)
+  unitCost    Decimal? @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+
+  @@index([workOrderId])
+  @@map("work_order_parts")
+}
+
+// -------------------------------------------------------------------- Files
+
+model FileObject {
+  id          String   @id @default(uuid())
+  companyId   String
+  ownerType   String // DVIR_ITEM, WORK_ORDER, TRUCK
+  ownerId     String
+  storageKey  String   @unique
+  filename    String
+  mimeType    String
+  size        Int
+  uploadedById String?
+  createdAt   DateTime @default(now())
+
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  dvirItem    DvirItem?  @relation(fields: [dvirItemId], references: [id])
+  dvirItemId  String?
+  workOrder   WorkOrder? @relation(fields: [workOrderId], references: [id])
+  workOrderId String?
+
+  @@index([companyId])
+  @@index([ownerType, ownerId])
+  @@map("files")
+}
+
+// ------------------------------------------------------------ Notifications
+
+model Notification {
+  id        String    @id @default(uuid())
+  companyId String
+  userId    String
+  type      String // REPAIR_COMPLETED, WORK_ORDER_ASSIGNED, ...
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// -------------------------------------------------------------- Audit & ops
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  companyId  String?
+  actorId    String?
+  action     String // DVIR_SUBMITTED, TRUCK_RELEASED, ...
+  objectType String?
+  objectId   String?
+  ip         String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  company Company? @relation(fields: [companyId], references: [id])
+  actor   User?    @relation(fields: [actorId], references: [id])
+
+  @@index([companyId, createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model FeatureFlag {
+  id        String   @id @default(uuid())
+  key       String
+  companyId String?
+  role      String?
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([key, companyId, role])
+  @@index([companyId])
+  @@map("feature_flags")
+}
+
+model Counter {
+  id     String @id // e.g. "<companyId>:DVIR:2026"
+  value  Int    @default(0)
+
+  @@map("counters")
+}

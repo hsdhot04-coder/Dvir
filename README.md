@@ -1,124 +1,138 @@
-# DVIR Fleet — Sample Demo
+# DVIR Fleet
 
-**SAMPLE DEMO — FOR PRESENTATION PURPOSES ONLY.** A polished, fully clickable
-prototype of a fleet DVIR (Driver Vehicle Inspection Report) application for
-**Demo Transportation**, showing the complete
-*driver → DVIR → defect → work order → mechanic → repair → driver notified*
-workflow. All data is fictional and lives in the browser (localStorage) — there
-is no backend, no real authentication, and nothing leaves the device.
+Fleet vehicle inspection and maintenance platform. Replaces paper DVIRs with
+a workflow that runs from the driver's walk-around through to the manager
+releasing the truck back into service.
 
-## 1. How to run
+> **Status:** the backend (V1 core workflow) is built, migrated and tested
+> against PostgreSQL. The production web client is not built yet — see
+> [Current status](#current-status).
+
+## The workflow
+
+```
+Driver → DVIR → Defect → Work order → Mechanic → Repair
+      → Manager review → Truck release → Driver notification → Truck history
+```
+
+Two rules shape the whole design:
+
+- **Completing a repair never releases a truck.** A finished work order goes
+  to `WAITING_FOR_APPROVAL`; only a manager approval returns the truck to
+  service.
+- **Nothing operational is destroyed.** DVIRs are voided, trucks and users
+  are deactivated, and every administrative action writes an audit record.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| API | Node 22, TypeScript, Express, Zod |
+| Database | PostgreSQL 16 via Prisma |
+| Auth | bcrypt password hashing, JWT access tokens, rotating refresh tokens |
+| Storage | S3-compatible object storage (MinIO locally) |
+| Tests | Vitest + Supertest against a real database |
+| Web | React, TypeScript, Tailwind (`apps/web`) |
+
+## Local installation
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+cp .env.example apps/api/.env          # then fill in the secrets
+docker compose up -d postgres redis    # or point DATABASE_URL at your own
+npm run migrate                        # apply migrations
+npm run seed                           # roles, permissions, dev sample data
+npm run dev:api                        # http://localhost:4000
 ```
 
-Production build & preview:
+Generate real secrets — the API refuses to start in production on the
+placeholder values:
 
 ```bash
-npm run build
-npm run preview    # http://localhost:4173
+openssl rand -base64 48   # JWT_ACCESS_SECRET
+openssl rand -base64 48   # JWT_REFRESH_SECRET
 ```
 
-Optional automated click-through of the whole demo flow (uses Playwright):
+### Environment variables
+
+Every variable is documented in [`.env.example`](.env.example). The required
+ones are `DATABASE_URL`, `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET`;
+startup fails with a specific message if any are missing or too short.
+
+### Development accounts
+
+`npm run seed` creates a fictional company **outside production only**:
+
+| Email | Role |
+|---|---|
+| manager@demo-transportation.test | Company Manager |
+| driver@demo-transportation.test | Driver |
+| mechanic@demo-transportation.test | Mechanic |
+
+All use `DevPassword123`. These are development fixtures and are never
+created when `NODE_ENV=production`.
+
+## Running tests
+
+The suite runs against a real PostgreSQL database (never mocks) and
+truncates between tests:
 
 ```bash
-node scripts/e2e-demo.mjs   # expects `npm run preview` running on :4173
+createdb dvir_test
+DATABASE_URL=postgresql://.../dvir_test npx prisma migrate deploy --workspace @dvir/api
+npm test
 ```
 
-## 2. Demo login
+33 tests cover the end-to-end workflow, tenant isolation, role permissions,
+authentication and DVIR integrity rules.
 
-- Pick a role card on the start screen.
-- **Name:** any demo name (defaults are pre-filled).
-- **Password:** `demo` — anything else shows the hint. This is demo-only
-  authentication; production sign-in belongs to AccessCore (see §6).
+## API documentation
 
-## 3. Demo roles
+With the API running:
 
-| Role | Default user | Theme | What they do |
-|---|---|---|---|
-| Driver | John Driver | Green | Walk-around DVIR, report defects with photos, messages, training |
-| Mechanic | Mike Mechanic | Blue | Review DVIRs, assign & complete work orders, training |
-| Manager (preview) | Sarah Manager | Violet | Fleet overview, out-of-service trucks, truck history |
+- Interactive: <http://localhost:4000/docs/api>
+- Raw OpenAPI: <http://localhost:4000/docs/api.json>
 
-## 4. Main features demonstrated
+See [API.md](API.md) for the endpoint reference and module map.
 
-- 7-step walk-around inspection ordered as one loop around the truck
-  (odometer → lights → brakes → tires → coupling → safety → overall), with
-  large No Defects / Defective / N/A controls, required-item validation,
-  defect notes, priority and simulated photo upload.
-- Review & Submit with Save-as-Draft, success screen, and automatic work-order
-  creation when a defect is reported.
-- Mechanic dashboard with pending/in-progress/completed stats, filterable
-  inspection list, DVIR detail with defect photos, Reject / Assign to Me,
-  work order editing and a completion flow that notifies the driver.
-- Driver messages with unread badge and full repair record.
-- Truck history timeline (DVIR → defect → work order → repair → completed →
-  driver notified) plus maintenance history.
-- Truck status lifecycle: Ready → Needs Review → In Repair →
-  Ready for Release, plus Out of Service surfaced in red at the top of the
-  mechanic and manager dashboards.
-- Training hub with mock video player, auto-completion at 100%, progress
-  tracking, and Company Updates with "I have read this" acknowledgements.
-- Reset Demo (More menu) restores the original seed data so the
-  demonstration can be replayed.
+## Docker
 
-The exact scripted client demo: Driver login → New DVIR → mark **Tires
-Defective** → add sample tire photo → "Low tread on front driver side tire."
-→ Submit → log out → Mechanic login → open the pending DVIR → Assign to Me →
-fill work order → Complete & Submit → log out → Driver login → Messages shows
-**Vehicle Repair Completed** → open Truck History to see the full timeline.
-
-## 5. Project structure
-
-```
-src/
-  components/   Reusable UI (Button, Card, badges, Modal, ProgressBar,
-                PhotoUploader, Timeline, nav shell, cards)
-  config/       branding.ts — white-label config (company, app name, role
-                colors, module flags)
-  data/         Seed demo data, inspection step definitions, sample photos
-  pages/        Screens by area: driver/, mechanic/, manager/, shared/
-  services/     api.ts — future backend module & endpoint map
-  store/        DemoContext.tsx — all demo "backend" behavior
-  types/        Shared TypeScript models
-  utils/        Date formatting, ids
+```bash
+docker compose up --build
 ```
 
-## 6. Replacing the mock services with real APIs
+Brings up Postgres, Redis, MinIO and the API. Production deployments should
+use managed database and storage services instead of these containers.
 
-All state changes go through `DemoContext`, whose actions are grouped by the
-future backend module that will own them (`src/services/api.ts`):
+## Further documentation
 
-| Store group | Module | Endpoint |
-|---|---|---|
-| `access` | AccessCore | `/api/v1/access` |
-| `inspect` | InspectFlow | `/api/v1/inspect` |
-| `repair` | RepairFlow | `/api/v1/repair` |
-| `notify` | NotifyCore | `/api/v1/notify` |
-| `training` | TrainingHub | `/api/v1/training` |
-| `policy` | PolicyCenter | `/api/v1/policy` |
-| trucks/events | FleetCore | `/api/v1/fleet` |
-| photos | AssetVault | `/api/v1/assets` |
+- [ARCHITECTURE.md](ARCHITECTURE.md) — layering, modules, request flow
+- [API.md](API.md) — endpoints, error format, versioning
+- [DATABASE.md](DATABASE.md) — schema, indexes, migrations
+- [SECURITY.md](SECURITY.md) — authentication, tenancy, threat controls
+- [DEPLOYMENT.md](DEPLOYMENT.md) — deploy, backups, monitoring, rollback
 
-Screens only call these grouped actions, so going live means swapping each
-group's local implementation for a fetch/React-Query client against the
-matching endpoint — no screen changes. ReportCore and AdminCore
-(`/api/v1/report`, `/api/v1/admin`) are reserved for reporting and
-white-label administration.
+## Current status
 
-## 7. From demo to production
+**Built and verified**
 
-- **Backend & database** for fleets, inspections, work orders, messages and
-  training records (the modules above), with multi-tenant company accounts.
-- **Real authentication/authorization** (SSO, per-role permissions, driver
-  PIN/mobile login) replacing the `demo` password.
-- **Real photo upload** with camera capture, storage and retention policies.
-- **Push/SMS/email notifications** replacing the simulated driver message.
-- **Compliance**: FMCSA DVIR record retention, signatures, audit trail,
-  time-zone-correct records.
-- **White-labeling** driven by `src/config/branding.ts` served per customer
-  (name, logo, colors, terminology, enabled modules).
-- Offline support for drivers in the field, reporting/analytics (ReportCore),
-  and admin tooling (AdminCore).
+- Multi-tenant data model with company-scoped isolation
+- Authentication: login, refresh rotation, logout, password reset, change
+  password, account lockout, session revocation
+- Roles and a central permission catalogue (26 permissions, 4 system roles)
+- Fleet: trucks, driver assignment, status lifecycle, archival
+- DVIR: walk-around submission, drafts, defect capture, idempotent offline
+  retry, correction window and locking, void with audit
+- Defects and work orders, mechanic claim/update/complete
+- Manager review: approve, release, or return to the shop
+- Notifications with a channel abstraction (in-app implemented)
+- Truck history timeline, fleet summary, audit trail
+- OpenAPI documentation, Docker, structured logging
+
+**Not built yet**
+
+- Production web client (`apps/web` still holds the sales demo)
+- File upload endpoints (schema and storage config exist; the S3 put/get
+  handlers are not written)
+- Training, policy, reporting and super-admin console modules
+- Redis-backed rate limiting (currently in-process) and background queues
